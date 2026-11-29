@@ -145,19 +145,7 @@ document.addEventListener("click", (e) => {
       render();
       (main.querySelector("[data-fav]") || main.querySelector(".btn"))?.focus();
     } else {
-      b.setAttribute("aria-pressed", String(on));
-      const c = data.find((c) => c.slug === id);
-      b.setAttribute(
-        "aria-label",
-        (on ? "Remover dos" : "Adicionar aos") +
-          " favoritos: " +
-          (c?.title || document.querySelector("h1")?.textContent || "curso"),
-      );
-      if (!b.classList.contains("fav"))
-        b.innerHTML =
-          icon("heart") +
-          " " +
-          (on ? "Remover dos favoritos" : "Salvar nos favoritos");
+      updateFavoriteButton(b, on);
     }
     notify(
       (on
@@ -167,6 +155,22 @@ document.addEventListener("click", (e) => {
     );
   }
 });
+function updateFavoriteButton(button, on) {
+  const title = button.closest("article")?.querySelector("h3")?.textContent
+    || data.find((course) => course.slug === button.dataset.fav)?.title
+    || main.querySelector("h1")?.textContent;
+  button.setAttribute("aria-pressed", String(on));
+  button.setAttribute("aria-label", (on ? "Remover dos" : "Adicionar aos") + " favoritos: " + title);
+  if (!button.classList.contains("fav"))
+    button.innerHTML = icon("heart") + " " + (on ? "Remover dos favoritos" : "Salvar nos favoritos");
+}
+
+function restoreFavorites() {
+  for (const button of main.querySelectorAll("[data-fav]")) {
+    if (saved.includes(button.dataset.fav)) updateFavoriteButton(button, true);
+  }
+}
+
 async function load() {
   try {
     const url =
@@ -191,18 +195,7 @@ async function load() {
         !!main.querySelector("#retry") ||
         !main.querySelector("h1"),
     );
-    for (const button of main.querySelectorAll("[data-fav]")) {
-      if (!saved.includes(button.dataset.fav)) continue;
-      button.setAttribute("aria-pressed", "true");
-      const course = data.find((item) => item.slug === button.dataset.fav);
-      if (course)
-        button.setAttribute(
-          "aria-label",
-          "Remover dos favoritos: " + course.title,
-        );
-      if (!button.classList.contains("fav"))
-        button.innerHTML = icon("heart") + " Remover dos favoritos";
-    }
+    restoreFavorites();
     root.dataset.ready = "true";
   } catch {
     main.innerHTML =
@@ -211,10 +204,12 @@ async function load() {
   }
 }
 if (
+  ((!path || (path === "cursos" && slug)) && main.querySelector("h1")) ||
   path === "privacidade" ||
   (catalogIndependentPages.includes(path) && main.querySelector("h1")) ||
   (path === "alertas" && !alertsEnabled)
 ) {
   render(false);
+  restoreFavorites();
   root.dataset.ready = "true";
 } else load();
