@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { randomUUID } from "node:crypto";
+import { demoConsentVersion } from "../public/js/privacy.js";
 import { mkdirSync } from "node:fs";
 test.setTimeout(30000);
 async function login(page, email = process.env.E2E_EMAIL) {
@@ -41,6 +43,72 @@ test("autorização HTTP, sessão e proteção de formulários", async ({
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page).toHaveURL(/admin\/login/);
 });
+test("administrador atende pedido de exclusão de alerta pelo painel", async ({
+  page,
+  request,
+}) => {
+  const email = "exclusao-" + randomUUID() + "@example.test";
+  const headers = { origin: process.env.BASE_URL || "http://127.0.0.1:3000" };
+  const created = await request.post("/api/alerts/", {
+    headers,
+    data: {
+      email,
+      consent: true,
+      consentVersion: demoConsentVersion,
+      frequency: "WEEKLY",
+      filters: { theme: "tecnologia", mode: "On-line", state: "SP" },
+    },
+  });
+  expect(created.status()).toBe(202);
+  await login(page);
+  await page.getByRole("link", { name: "Gerenciar privacidade" }).click();
+  const address = page.getByLabel("E-mail do pedido");
+  const search = page.getByRole("button", { name: "Localizar alerta" });
+  await address.fill(email);
+  await search.click();
+  await expect(page.getByRole("status")).toContainText("Alerta localizado");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Alterar endereço" }).click();
+  await expect(address).toBeEditable();
+  await search.click();
+  await page
+    .getByRole("checkbox", { name: /Verifiquei a titularidade/ })
+    .check();
+  await page.getByRole("button", { name: "Excluir alerta" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Alerta excluído do banco ativo",
+  );
+  await address.fill(email);
+  await search.click();
+  await expect(page.getByRole("status")).toContainText("Nenhum alerta");
+});
+
+test("sessão anônima e editor não acessam dados de privacidade", async ({
+  page,
+  request,
+}) => {
+  const headers = { origin: process.env.BASE_URL || "http://127.0.0.1:3000" };
+  const path = "/api/admin/alert/privacy/";
+  const data = {
+    action: "lookup",
+    email: "exclusao@example.test",
+    csrf: "invalid",
+  };
+  expect((await request.post(path, { headers, data })).status()).toBe(401);
+  await login(page, process.env.E2E_EDITOR_EMAIL);
+  const csrf = await page.locator('input[name="csrf"]').first().inputValue();
+  expect(
+    (
+      await page.request.post(path, { headers, data: { ...data, csrf } })
+    ).status(),
+  ).toBe(403);
+  await page.goto("/admin/privacidade/");
+  await expect(
+    page.getByText("Área restrita a administradores."),
+  ).toBeVisible();
+  await expect(page.getByLabel("E-mail do pedido")).toHaveCount(0);
+});
+
 test("editor revisa, aprova, publica e consulta histórico", async ({
   page,
 }) => {

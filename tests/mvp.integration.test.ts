@@ -29,6 +29,7 @@ import {
 } from "../src/modules/reports/service";
 import { createAlert, alertToken } from "../src/modules/alerts/service";
 import { updateSource } from "../src/modules/sources/service";
+import { handleAlertRequest } from "../src/modules/privacy/alert-request";
 import { retentionPreview } from "../src/modules/privacy/retention";
 import {
   demoAlertsAvailable,
@@ -249,6 +250,58 @@ test("segurança, importação e formulários com persistência real", async (t)
           }),
           2,
         );
+      },
+    );
+    await t.test(
+      "exclusão individual exige ADMIN e preserva uma nova inscrição",
+      async () => {
+        const email = `erase-${suffix}@example.test`;
+        const data = {
+          email,
+          normalizedEmail: email,
+          consent: true,
+          consentAt: new Date(),
+          frequency: "WEEKLY",
+          filters: {},
+          consentSource: "synthetic-test",
+        };
+        const original = await db.alert.create({ data });
+        const lookup = { action: "lookup", email: email.toUpperCase() };
+        const erase = { action: "erase", id: original.id, confirmed: "true" };
+        await assert.rejects(
+          handleAlertRequest(operator.id, lookup),
+          /Somente/,
+        );
+        await assert.rejects(handleAlertRequest(operator.id, erase), /Somente/);
+        await assert.rejects(
+          handleAlertRequest(admin.id, { ...erase, confirmed: "false" }),
+        );
+        assert.equal(
+          (await handleAlertRequest(admin.id, lookup)).id,
+          original.id,
+        );
+        await Promise.all([
+          handleAlertRequest(admin.id, erase),
+          handleAlertRequest(admin.id, erase),
+        ]);
+        assert.equal(
+          (await handleAlertRequest(admin.id, lookup)).id,
+          undefined,
+        );
+        const replacement = await db.alert.create({ data });
+        await handleAlertRequest(admin.id, erase);
+        assert.equal(
+          (await handleAlertRequest(admin.id, lookup)).id,
+          replacement.id,
+        );
+        const events = await db.auditEvent.findMany({
+          where: { entityId: original.id },
+        });
+        assert.equal(events.length, 1);
+        assert.equal(events[0].action, "ALERT_ERASED");
+        assert.equal(events[0].actorUserId, admin.id);
+        assert.deepEqual(events[0].metadata, {});
+        assert.ok(!JSON.stringify(events).includes(email));
       },
     );
     let current = await db.course.findUniqueOrThrow({

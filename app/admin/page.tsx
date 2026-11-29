@@ -26,6 +26,11 @@ export default async function Dashboard() {
           </section>
         ))}
       </div>
+      {user.role === "ADMIN" && (
+        <p>
+          <a href="/admin/privacidade/">Gerenciar privacidade</a>
+        </p>
+      )}
       <h2>Última importação</h2>
       <p>
         {stats.last
