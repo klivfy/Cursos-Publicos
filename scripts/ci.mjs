@@ -9,6 +9,7 @@ if (
   throw Error("CI requer APP_ENV=test e banco exclusivo.");
 const env = {
   ...process.env,
+  DIRECT_URL: process.env.DATABASE_URL,
   AUTH_SECRET: randomBytes(32).toString("hex"),
   E2E_EMAIL: "ci@example.test",
   E2E_EDITOR_EMAIL: "editor-ci@example.test",
