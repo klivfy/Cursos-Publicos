@@ -1020,10 +1020,10 @@ fieldset {
   }
   .favlink {
     gap: 2px;
-    min-width: 42px;
+    min-width: 44px;
   }
   .menub {
-    min-width: 36px;
+    min-width: 44px;
     padding: 4px;
   }
   .hero-inner {
@@ -1060,7 +1060,7 @@ fieldset {
     padding-left: 9px;
   }
   .searchbox input {
-    font-size: 0.88rem;
+    font-size: max(16px, 1rem);
   }
   .searchbox .btn {
     padding-inline: 12px;
@@ -1215,10 +1215,6 @@ fieldset {
     font-size: 0.72rem;
     padding-inline: 6px;
   }
-  .menub {
-    width: 32px;
-    min-width: 32px;
-  }
   .brand {
     font-size: 1rem;
   }
@@ -1262,7 +1258,23 @@ fieldset {
   background: #eef4e9;
   border-radius: 6px;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
+  input,
+  select,
+  textarea,
+  .searchbox input {
+    font-size: max(16px, 1rem);
+  }
+  .check,
+  dialog nav a {
+    min-height: 44px;
+  }
+  dialog nav a {
+    display: flex;
+    align-items: center;
+  }
+  .chip,
+  .pagination a,
   .fav,
   .menub,
   .favlink {

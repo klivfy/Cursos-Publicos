@@ -243,3 +243,26 @@ test("refluxo com ampliação de 200%", async ({ page }) => {
     ).toBe(true);
   }
 });
+
+test.describe("Controles em tela de toque", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 730 } });
+
+  test("busca, favoritos e navegação móvel", async ({ page }) => {
+    await visit(page, "/cursos/");
+    const search = page.getByRole("textbox", { name: "Buscar no catálogo" });
+    expect(await search.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    const menu = page.getByRole("button", { name: "Abrir menu" });
+    for (const control of [menu, page.locator(".favlink"), page.locator(".fav").first()]) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    await menu.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Menu principal" });
+    await expect(dialog.getByRole("button", { name: "Fechar menu" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("link").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+  });
+});
