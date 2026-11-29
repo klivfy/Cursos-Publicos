@@ -24,7 +24,7 @@ export function privacyNotice(
     <p>Este aviso descreve o tratamento de dados no Curso Público, um projeto da ${klivfy.name}.</p>
     ${contact}
     <h2>Catálogo e favoritos</h2>
-    <p>Você pode consultar o catálogo sem criar conta. Os favoritos ficam neste navegador. Quando você abre a página de favoritos, os identificadores dos cursos salvos são consultados no catálogo. Para apagar a lista, use a página Favoritos ou as configurações do navegador.</p>
+    <p>Você pode consultar o catálogo sem criar conta. Ao navegar sem entrar, os favoritos ficam neste navegador. Quando você entra na sua conta, salvamos os cursos escolhidos para que possa consultá-los em outros dispositivos. Você pode copiar os favoritos do navegador para a conta e apagar a lista em Favoritos.</p>
     <p>A inscrição acontece no portal da instituição. Consulte o aviso de privacidade daquele portal antes de enviar seus dados.</p>
     <h2>Relatos sobre cursos</h2>
     ${
@@ -40,6 +40,8 @@ export function privacyNotice(
     ${alertsEnabled ? "<h2>Alertas de demonstração</h2><p>O teste aceita endereços fictícios. O endereço, as preferências, o aceite e o resultado da confirmação ou cancelamento ficam no banco. Os links de teste são gravados em uma caixa local de acesso restrito. O teste funciona sem entrega externa.</p>" : ""}
     ${showDemoContact && !institutionalContactEnabled ? "<p>O formulário institucional de demonstração funciona no navegador. Use dados fictícios.</p>" : ""}
     ${supportEnabled || institutionalContactEnabled ? "<h2>Atendimento da Klivfy</h2><p>Ao acessar um canal da Klivfy, consulte o aviso de privacidade correspondente. Envie somente os dados necessários ao atendimento. Para exercer direitos sobre os dados do Curso Público, use o canal informado neste aviso.</p>" : ""}
+    <h2>Conta pública</h2>
+    <p>Usamos seu e-mail para confirmar o cadastro e recuperar o acesso. O nome de exibição é opcional. A senha é protegida por hash. O cookie da conta mantém sua sessão por até oito horas. Sair encerra a sessão neste dispositivo e redefinir a senha encerra todas as sessões da conta.</p>
     <h2>Segurança e conservação</h2>
     <p>Usamos uma chave protegida e de curta duração para limitar abuso. A administração usa cookie de sessão e registra ações necessárias ao controle editorial. Cabe ao controlador atender às solicitações sobre dados pessoais. A equipe pode remover texto pessoal de um relato mantendo o registro técnico da correção.</p>
     <h2>Seus direitos</h2>

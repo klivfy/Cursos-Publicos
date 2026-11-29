@@ -1,26 +1,33 @@
 import { AccountForm } from "../form";
+import { accountMailMode } from "../../../src/modules/public-account/mail";
 export const dynamic = "force-dynamic";
 export default function Cadastro() {
+  const mode = accountMailMode();
   return (
     <main className="wrap page">
       <h1>Criar conta</h1>
       <p>
-        Em ambiente de teste, use um endereço terminado em @example.test. O link
-        de confirmação ficará na caixa local.
+        {mode === "local"
+          ? "Use um endereço terminado em @example.test. O link de confirmação ficará na caixa local."
+          : mode === "smtp"
+            ? "Enviaremos um link para confirmar seu e-mail e definir a senha."
+            : "O cadastro está temporariamente indisponível."}
       </p>
-      <AccountForm action="/api/conta/cadastro/">
-        <label>
-          E-mail
-          <input
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            maxLength={254}
-          />
-        </label>
-        <button className="btn">Enviar confirmação</button>
-      </AccountForm>
+      {mode && (
+        <AccountForm action="/api/conta/cadastro/">
+          <label>
+            E-mail
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              maxLength={254}
+            />
+          </label>
+          <button className="btn">Enviar confirmação</button>
+        </AccountForm>
+      )}
       <p>
         <a href="/conta/login/">Já tenho conta</a>
       </p>

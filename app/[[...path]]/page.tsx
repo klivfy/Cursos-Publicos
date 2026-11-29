@@ -1,3 +1,4 @@
+import { accountMailMode } from "../../src/modules/public-account/mail";
 import Script from "next/script";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -121,6 +122,7 @@ export default async function Page({ params, searchParams }: Props) {
             body,
             environment,
             channels.supportEnabled,
+            accountMailMode() !== null,
           ),
         }}
       />

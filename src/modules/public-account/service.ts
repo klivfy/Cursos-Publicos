@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AccountTokenPurpose, Prisma } from "@prisma/client";
 import { database } from "../../lib/database";
 import { AppError, digest, rateLimit, token } from "../../lib/security";
-import { LocalMailbox } from "../alerts/transport";
+import { accountMailMode, sendAccountMail } from "./mail";
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 const tokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -25,9 +25,10 @@ export const publicCookieOptions = {
 
 export async function register(input: unknown) {
   const { email } = z.object({ email: emailSchema }).strict().parse(input);
-  if (!["test", "development"].includes(process.env.APP_ENV || ""))
+  const mode = accountMailMode();
+  if (!mode)
     throw new AppError(503, "Cadastro temporariamente indisponível.");
-  if (!email.endsWith("@example.test"))
+  if (mode === "local" && !email.endsWith("@example.test"))
     throw new AppError(
       422,
       "Use um endereço de teste terminado em @example.test.",
@@ -69,7 +70,7 @@ export async function register(input: unknown) {
       process.env.APP_BASE_URL || "http://localhost:3000",
     );
     try {
-      await new LocalMailbox().send({
+      await sendAccountMail({
         to: email,
         subject: "Confirme sua conta no Curso Público",
         text:
@@ -79,10 +80,7 @@ export async function register(input: unknown) {
       await db.publicAccountToken.deleteMany({
         where: { tokenHash: digest(value), purpose: "VERIFY_EMAIL" },
       });
-      throw new AppError(
-        503,
-        "Não foi possível enviar a confirmação. Tente novamente.",
-      );
+      console.error("Falha na entrega da confirmação de conta pública.");
     }
   }
   return {
@@ -148,13 +146,14 @@ export async function confirm(input: unknown) {
 
 export async function requestReset(input: unknown) {
   const { email } = z.object({ email: emailSchema }).strict().parse(input);
-  if (!["test", "development"].includes(process.env.APP_ENV || ""))
+  const mode = accountMailMode();
+  if (!mode)
     throw new AppError(503, "Recuperação temporariamente indisponível.");
 
   await rateLimit("public-reset-email", email, 4, 3600);
   const message =
     "Se houver uma conta confirmada para esse endereço, enviaremos as instruções.";
-  if (!email.endsWith("@example.test")) return { message };
+  if (mode === "local" && !email.endsWith("@example.test")) return { message };
   const db = database();
   const value = token();
   const tokenHash = digest(value);
@@ -181,7 +180,7 @@ export async function requestReset(input: unknown) {
         "/conta/redefinir/#token=" + value,
         process.env.APP_BASE_URL || "http://localhost:3000",
       );
-      await new LocalMailbox().send({
+      await sendAccountMail({
         to: email,
         subject: "Redefinir sua senha no Curso Público",
         text:
