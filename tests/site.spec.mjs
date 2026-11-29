@@ -20,6 +20,26 @@ const routes = [
   "/termos/",
   "/acessibilidade/",
 ];
+test("mantém o tema claro com preferência do sistema pelo escuro", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await visit(page, "/");
+  const palette = () =>
+    page.locator("html").evaluate((root) => {
+      const style = getComputedStyle(root);
+      return { background: style.backgroundColor, text: style.color };
+    });
+  const lightPalette = await palette();
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await visit(page, "/");
+  await expect(page.locator("html")).toHaveCSS(
+    "color-scheme",
+    /^(?:light only|only light)$/,
+  );
+  expect(await palette()).toEqual(lightPalette);
+});
 test("identidade institucional e documentos públicos funcionam sem consultar o catálogo", async ({
   page,
 }) => {

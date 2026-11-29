@@ -9,7 +9,7 @@
   font-display: swap;
 }
 :root {
-  color-scheme: light dark;
+  color-scheme: only light;
   --color-background: #fbfcf9;
   --color-surface: #fff;
   --color-text-primary: #182f2b;
@@ -1342,47 +1342,3 @@ fieldset {
 
 .admin-fields .btn{background:#096b55;color:#fff;opacity:1}.admin-fields .btn:disabled{background:#d8e0da;color:#354c40;border-color:#84968c}
 .admin-main > .cards{margin-block:1rem 2rem}
-
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: #111c19;
-    --color-surface: #1a2924;
-    --color-field: #22342d;
-    --color-text-primary: #ecf4ed;
-    --color-text-secondary: #c2d2c6;
-    --color-border: #597369;
-    --color-action-primary: #8cdec0;
-    --color-status-success: #a8e7c5;
-    --color-status-warning: #f5d184;
-    --color-status-danger: #ffa8a0;
-    --color-subtle: #263d32;
-    --color-raised: #20362c;
-    --color-link: #a9eccb;
-    --color-brand: #d4f3df;
-    --color-muted-green: #d1e4d6;
-    --color-status-success-surface: #204833;
-    --color-status-warning-surface: #504021;
-    --color-status-info-surface: #233d59;
-    --color-status-neutral-surface: #34413a;
-    --color-status-info: #bad8fc;
-    --color-status-neutral: #d4e2d8;
-    --color-focus: #a5d8ff;
-    --color-accent: #9ee3b8;
-    --color-status-danger-surface: #522724;
-    --ivory: #192a22;
-    --mint: #203d30;
-  }
-  input, select, textarea { color: var(--color-text-primary); }
-  .btn, .admin-fields .btn { color: #10251c; }
-  .admin-fields .btn { background: var(--color-action-primary); border-color: var(--color-action-primary); }
-  .admin-fields .btn:disabled {
-    background: var(--color-status-neutral-surface);
-    color: var(--color-text-secondary);
-    border-color: var(--color-border);
-  }
-  .btn:hover, .variant1, .variant3 { background: #a7ebcd; }
-  .hero, .stats, .sitefoot, .tint, .panel, dialog, .course, .cardbody {
-    color: var(--color-text-primary);
-  }
-}
