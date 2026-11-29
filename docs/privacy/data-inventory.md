@@ -8,6 +8,7 @@
 | Auditoria e histórico | Rastreabilidade editorial | AuditEvent/CourseChange | 24 meses, sujeito a revisão | Equipe; restrição de acesso |
 | Chave HMAC de limitação | Prevenir abuso sem guardar IP diretamente | RateLimit | Janela de 10 minutos; limpeza diária | Aplicação |
 | E-mail e links de teste | Validação local do fluxo | .local-mail, arquivos 0600 | Apagar após teste, máximo 7 dias | Operador do ambiente |
-| Favoritos | Conveniência local | localStorage do navegador. Identificadores consultados na API ao abrir a lista | Até remoção pelo visitante no navegador | Nenhuma lista é persistida no banco pelo catálogo. Revisar logging da consulta na infraestrutura |
+| Favoritos | Conveniência local | localStorage do navegador. Identificadores consultados na API ao abrir a lista | Até remoção pelo visitante no navegador | O titular pode optar por copiar para a conta. Revisar logging da consulta na infraestrutura |
+| Favoritos da conta pública | Sincronização entre dispositivos | Vínculo entre conta e curso no PostgreSQL | Até remoção do favorito ou exclusão da conta | Titular autenticado, com exclusão em cascata ao apagar a conta |
 
 Não coletamos CPF, RG, nascimento, documentos, histórico acadêmico ou endereço residencial. Não solicite dados sensíveis em mensagens. As retenções são propostas e precisam de implementação operacional/supervisão antes de produção.

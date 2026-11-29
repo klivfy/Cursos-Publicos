@@ -157,6 +157,7 @@ model Course {
   contentHash             String
   publishedData           Json?
   warnings                Json               @default("[]")
+  publicFavorites         PublicAccountFavorite[]
   changes                 CourseChange[]
   reports                 UserReport[]
   duplicatesFirst         DuplicateCandidate[] @relation("DuplicateFirst")
@@ -334,6 +335,7 @@ model PublicAccount {
   emailVerifiedAt DateTime?
   disabledAt      DateTime?
   createdAt       DateTime             @default(now())
+  favorites       PublicAccountFavorite[]
   sessions        PublicAccountSession[]
   tokens          PublicAccountToken[]
 }
@@ -359,4 +361,15 @@ model PublicAccountToken {
 
   @@unique([accountId, purpose])
   @@index([expiresAt])
+}
+
+model PublicAccountFavorite {
+  accountId String
+  courseId  String
+  account   PublicAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  course    Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@id([accountId, courseId])
+  @@index([courseId])
 }

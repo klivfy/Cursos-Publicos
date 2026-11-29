@@ -1,5 +1,5 @@
 import Script from "next/script";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { shell } from "../../public/js/shell";
 import {
@@ -22,6 +22,7 @@ import {
   catalogQuery,
   publishedDetail,
 } from "../../src/modules/courses/service";
+import { publicCookie } from "../../src/modules/public-account/service";
 export const dynamic = "force-dynamic";
 const sections = [
   "cursos",
@@ -110,6 +111,7 @@ export default async function Page({ params, searchParams }: Props) {
         id="app"
         className="min-h-screen"
         data-environment={environment}
+        data-account-cookie={String((await cookies()).has(publicCookie))}
         data-alerts={String(alertsEnabled)}
         data-reports={String(reportsEnabled)}
         dangerouslySetInnerHTML={{

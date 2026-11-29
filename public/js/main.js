@@ -15,31 +15,39 @@ const root = document.querySelector("#app"),
   [path, slug] = parts,
   alertsEnabled = root.dataset.alerts !== "false",
   reportsEnabled = root.dataset.reports !== "false";
-let saved = [];
+let localFavorites = [];
 try {
   const parsed = JSON.parse(localStorage.getItem("cp-favoritos") || "[]");
   if (Array.isArray(parsed))
-    saved = parsed.filter((s) => typeof s === "string");
+    localFavorites = parsed.filter((s) => typeof s === "string");
 } catch {}
+let saved = localFavorites;
+let accountCsrf;
+let accountPending = root.dataset.accountCookie === "true";
+let saving = false;
 if (!root.querySelector("main"))
   root.innerHTML = shell(
     path,
     saved,
     '<div class="skeleton" role="status">Carregando cursos…</div>',
   );
-root.querySelector(".count").textContent = saved.length;
+updateFavoriteCount();
 const main = document.querySelector("main");
 let data = [];
 let envelope = null;
 function favorites() {
   const items = data.filter((c) => saved.includes(c.slug));
-  if (!saved.length)
+  const canImport = accountCsrf && localFavoritesToCopy().length > 0;
+  if (!saved.length && !canImport)
     return emptyPage(
       "Você ainda não salvou nenhum curso.",
       "Use o coração nos cursos que quiser consultar depois.",
     );
   const interests = [...new Set(items.map((c) => c.area))].join(", ");
-  return `<div class="wrap page">${crumb("Favoritos")}<h1>Favoritos</h1><p>${items.length ? "Seus cursos salvos neste navegador." : "Os cursos salvos estão indisponíveis."}</p>${alertsEnabled && interests ? `<a class="outline" href="/alertas/?tema=${encodeURIComponent(interests)}">Criar alerta com esses interesses</a>` : ""}<button type="button" class="outline" data-clear-favorites>Apagar todos os favoritos</button><div class="cards spaced">${items.map((c) => card(c, true)).join("")}</div></div>`;
+  const description = !saved.length ? "Sua conta ainda não tem favoritos."
+    : !items.length ? "Os cursos salvos estão indisponíveis."
+    : accountCsrf ? "Seus cursos salvos na conta." : "Seus cursos salvos neste navegador.";
+  return `<div class="wrap page">${crumb("Favoritos")}<h1 tabindex="-1">Favoritos</h1><p>${description}</p>${canImport ? '<button type="button" class="outline" data-import-favorites>Copiar favoritos deste navegador para a conta</button>' : ""}${alertsEnabled && interests ? `<a class="outline" href="/alertas/?tema=${encodeURIComponent(interests)}">Criar alerta com esses interesses</a>` : ""}${saved.length ? '<button type="button" class="outline" data-clear-favorites>Apagar todos os favoritos</button>' : ""}<div class="cards spaced">${items.map((c) => card(c, true)).join("")}</div></div>`;
 }
 function render(updateMarkup = true) {
   if (updateMarkup)
@@ -101,7 +109,7 @@ function notify(s) {
   clearTimeout(timer);
   timer = setTimeout(() => (el.textContent = ""), 3000);
 }
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.open) {
@@ -118,10 +126,29 @@ document.addEventListener("click", (e) => {
   if (b.dataset.example)
     document.querySelector("#controlmsg").textContent =
       "Estado demonstrado: " + b.dataset.example;
+  const clear = b.hasAttribute("data-clear-favorites");
+  const copy = b.hasAttribute("data-import-favorites");
+  if ((clear || copy || b.dataset.fav) && accountPending) {
+    notify("Ainda não foi possível carregar os favoritos da conta. Recarregue a página para tentar novamente.");
+    return;
+  }
+  if (accountCsrf && (clear || copy || b.dataset.fav)) {
+    const slug = b.dataset.fav;
+    const slugs = copy ? localFavoritesToCopy() : [];
+    if (slugs.length > 100) {
+      notify("A conta pode guardar até 100 cursos favoritos. Reduza a lista neste navegador antes de copiar.");
+      return;
+    }
+    const command = clear ? { action: "clear" }
+      : copy ? { action: "import", slugs }
+      : { action: "set", slug, saved: !saved.includes(slug) };
+    await saveAccountFavorites(command);
+    return;
+  }
   if (b.hasAttribute("data-clear-favorites")) {
     try {
       localStorage.removeItem("cp-favoritos");
-      saved = [];
+      saved = localFavorites = [];
       root.querySelector(".count").textContent = "0";
       render();
       main.querySelector(".btn")?.focus();
@@ -133,7 +160,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.fav) {
     const id = b.dataset.fav,
       on = !saved.includes(id);
-    saved = on ? [...saved, id] : saved.filter((s) => s !== id);
+    saved = localFavorites = on ? [...saved, id] : saved.filter((s) => s !== id);
     let stored = true;
     try {
       localStorage.setItem("cp-favoritos", JSON.stringify(saved));
@@ -160,18 +187,82 @@ function updateFavoriteButton(button, on) {
     || data.find((course) => course.slug === button.dataset.fav)?.title
     || main.querySelector("h1")?.textContent;
   button.setAttribute("aria-pressed", String(on));
-  button.setAttribute("aria-label", (on ? "Remover dos" : "Adicionar aos") + " favoritos: " + title);
-  if (!button.classList.contains("fav"))
+  if (button.classList.contains("fav")) {
+    button.setAttribute("aria-label", (on ? "Remover dos" : "Adicionar aos") + " favoritos: " + title);
+  } else {
     button.innerHTML = icon("heart") + " " + (on ? "Remover dos favoritos" : "Salvar nos favoritos");
+  }
 }
 
 function restoreFavorites() {
   for (const button of main.querySelectorAll("[data-fav]")) {
-    if (saved.includes(button.dataset.fav)) updateFavoriteButton(button, true);
+    const on = saved.includes(button.dataset.fav);
+    if (button.getAttribute("aria-pressed") !== String(on)) updateFavoriteButton(button, on);
+  }
+}
+
+function localFavoritesToCopy() {
+  return [...new Set(localFavorites)].filter(
+    slug => /^[a-z0-9-]{1,250}$/.test(slug) && !saved.includes(slug),
+  );
+}
+
+function updateFavoriteCount() {
+  root.querySelector(".count").textContent = saved.length;
+}
+
+async function loadAccountFavorites() {
+  try {
+    const response = await fetch("/api/conta/favoritos/");
+    if (response.status === 401) {
+      accountPending = false;
+    } else if (response.ok) {
+      const result = await response.json();
+      accountCsrf = result.csrf;
+      saved = result.slugs;
+      accountPending = false;
+    }
+  } catch {}
+  updateFavoriteCount();
+}
+
+async function saveAccountFavorites(command) {
+  if (saving) return;
+  saving = true;
+  try {
+    const response = await fetch("/api/conta/favoritos/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ csrf: accountCsrf, ...command }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      notify(result.error || "Não foi possível atualizar os favoritos.");
+      return;
+    }
+    saved = result.slugs;
+    updateFavoriteCount();
+    if (path === "favoritos") {
+      await load();
+      main.querySelector("h1[tabindex], .btn")?.focus();
+    } else restoreFavorites();
+    notify(command.action === "import" ? "Favoritos da conta atualizados."
+      : command.action === "clear" ? "Favoritos apagados da conta."
+      : command.saved ? "Curso adicionado aos favoritos." : "Curso removido dos favoritos.");
+  } catch {
+    notify("Não foi possível atualizar os favoritos.");
+  } finally {
+    saving = false;
   }
 }
 
 async function load() {
+  if (path === "favoritos" && !saved.length) {
+    data = [];
+    render();
+    root.dataset.ready = "true";
+    return;
+  }
   try {
     const url =
       path === "favoritos"
@@ -186,7 +277,7 @@ async function load() {
     const r = await fetch(url);
     if (!r.ok) throw Error();
     envelope = await r.json();
-    data = path === "favoritos" && !saved.length ? [] : envelope.items;
+    data = envelope.items;
     const dynamicPage =
       path === "favoritos" ||
       (!!location.search && ["cursos", "alertas"].includes(path));
@@ -202,6 +293,16 @@ async function load() {
       '<div class="wrap page"><h1>Não foi possível carregar os cursos</h1><p>Confira sua conexão e tente novamente.</p><button class="btn" id="retry">Tentar novamente</button></div>';
     document.querySelector("#retry").onclick = load;
   }
+}
+if (accountPending) {
+  saved = [];
+  updateFavoriteCount();
+  await loadAccountFavorites();
+  if (!accountCsrf && !accountPending) saved = localFavorites;
+  updateFavoriteCount();
+  addEventListener("pageshow", (event) => {
+    if (event.persisted) location.reload();
+  });
 }
 if (
   ((!path || (path === "cursos" && slug)) && main.querySelector("h1")) ||

@@ -20,6 +20,7 @@ export default async function Conta() {
         <input type="hidden" name="csrf" value={csrf(value)} />
         <button className="outline">Sair</button>
       </AccountForm>
+      <p><a href="/favoritos/">Ver meus favoritos</a></p>
       <a href="/cursos/">Voltar ao catálogo</a>
     </main>
   );
