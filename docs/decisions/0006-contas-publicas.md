@@ -1,0 +1,34 @@
+# ADR 0006 — Identidade dos usuários do catálogo
+
+Decisão do Lote 1. A aplicação Next.js administrará as contas públicas por Prisma no PostgreSQL do Toolsfy. O backend já usa Argon2id, tokens aleatórios, resumos SHA-256, verificação de origem e limites de tentativas. Reutilizar essas primitivas permite revogar uma sessão na próxima requisição. A equipe passa a responder também por confirmação, recuperação e entrega de mensagens transacionais.
+
+## Identidade e acesso
+
+| Quem faz a requisição | Acesso previsto |
+|---|---|
+| Visitante | Consultar o catálogo, manter favoritos locais, iniciar cadastro, login ou recuperação. |
+| Titular de um link válido | Concluir exclusivamente a ação associada ao link, dentro do prazo. |
+| Conta pública confirmada e habilitada | Consultar a própria conta, sair e, no Lote 4, gerir seus favoritos. O servidor obtém o ID da conta a partir da sessão. |
+| Equipe editorial | Entrar por sua sessão administrativa e usar as permissões existentes de operador, editor ou administrador. |
+
+O mesmo endereço pode pertencer a duas identidades independentes. Uma conta pública não concede acesso editorial. O painel e suas APIs continuam exigindo o cookie administrativo `cp_session`. As três novas tabelas têm RLS habilitada e acesso revogado para os papéis da Data API. As operações devem passar pelo backend com a conexão Prisma. Antes da homologação, conferir que o papel usado por essa conexão tem acesso às tabelas e pode operar sob RLS.
+
+## Ciclo de vida e contratos para os próximos lotes
+
+1. **Cadastro pendente.** Validar o endereço, remover espaços externos e converter para minúsculas. A chave única de e-mail cobre cadastros concorrentes. Criar a conta pendente e o desafio de confirmação em transação. Responder de forma genérica e limitar pedidos por endereço e por rede, inclusive reenvios. O reenvio substitui o desafio da mesma finalidade. Uma falha de entrega permite nova solicitação.
+2. **Confirmação.** Proposta de validade de 24 horas. Ao abrir o link, apresentar o formulário. O titular define a senha e, opcionalmente, o nome de exibição. Na submissão, consumir o token uma única vez com filtro por hash, finalidade e validade. Na mesma transação, gravar a senha com Argon2id e a data de confirmação. Assim, quem iniciou o pedido com endereço alheio não escolhe a credencial do titular. Visitas automáticas ao link por verificadores de e-mail não consomem o desafio.
+3. **Login.** Validar senha, confirmação e situação da conta no servidor. Emitir token aleatório de 256 bits e persistir somente seu SHA-256 em PublicAccountSession. Usar cookie próprio `cp_public_session`, HttpOnly, SameSite=Lax, Path=/ e Secure em HTTPS. Validade absoluta proposta de oito horas. Rotacionar a sessão anterior no login. A cada acesso privado, consultar a sessão, a expiração e a situação da conta.
+4. **Logout.** Exigir POST de mesma origem com CSRF vinculado à sessão pública. Excluir a sessão atual e expirar o cookie. Uma repetição deve terminar com o navegador desconectado. As outras sessões do titular continuam válidas.
+5. **Recuperação ou bloqueio.** A recuperação usa desafio específico de até 30 minutos. A troca consome o desafio e revoga todas as sessões em uma transação. Desativar uma conta marca disabledAt e revoga sessões e desafios. Serializar alterações concorrentes pela conta, inclusive emissão de sessão, e revalidar o estado antes da gravação.
+
+PublicAccountToken admite um desafio por conta e finalidade. O navegador recebe o valor aleatório e o banco guarda apenas seu hash. O envio deve usar a origem pública configurada e expor o segredo no fragmento do link para submissão por POST. A confirmação e a recuperação exigem transporte de e-mail transacional em homologação e produção. O Lote 2 deverá implementar esses contratos, inclusive mensagens acessíveis, foco nos erros e suporte a gerenciadores de senhas.
+
+## Dados e privacidade
+
+O cadastro requer o e-mail. O nome de exibição é opcional. O banco guarda o hash da senha, as datas de criação, confirmação e desativação, além dos registros temporários de sessão e desafios. A criação da conta não inscreve o titular em alertas. A futura importação dos favoritos locais deve permitir ao titular decidir se deseja associá-los à conta, inclusive em dispositivos compartilhados.
+
+A exclusão de uma conta remove por chave estrangeira suas sessões e desafios. Tratar separadamente cópias de segurança, mensagens já entregues e inscrições em alertas. Manter credenciais, tokens e endereços fora dos logs técnicos. Antes da abertura ao público, atualizar o aviso de privacidade e o inventário com finalidade, canal de atendimento, fornecedor de e-mail e prazos aprovados. Para operação, prever limpeza periódica de sessões e desafios expirados e definir o prazo de descarte das contas pendentes. A data de expiração deve ser verificada no acesso mesmo quando a limpeza estiver atrasada.
+
+## Entrega e ativação
+
+Aplicar primeiro a migration aditiva, com as rotas de conta ainda desativadas. Em homologação, demonstrar que o catálogo anônimo e a autenticação editorial funcionam com o novo esquema e que uma sessão pública nunca abre o painel. Para reverter uma futura ativação, desabilitar as rotas públicas e preservar os registros para análise. O modelo e as restrições adicionais de banco estão no [schema Prisma](../../prisma/schema.prisma) e na [migration](../../prisma/migrations/202611290001_public_accounts/migration.sql).

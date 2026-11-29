@@ -320,3 +320,43 @@ model RateLimit {
 
   @@index([expiresAt])
 }
+
+enum AccountTokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+model PublicAccount {
+  id              String               @id @default(cuid())
+  email           String               @unique @db.VarChar(254)
+  displayName     String?              @db.VarChar(100)
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  disabledAt      DateTime?
+  createdAt       DateTime             @default(now())
+  sessions        PublicAccountSession[]
+  tokens          PublicAccountToken[]
+}
+
+model PublicAccountSession {
+  tokenHash String        @id @db.Char(64)
+  accountId String
+  account   PublicAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+  expiresAt DateTime
+
+  @@index([accountId])
+  @@index([expiresAt])
+}
+
+model PublicAccountToken {
+  tokenHash String              @id @db.Char(64)
+  accountId String
+  account   PublicAccount       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  purpose   AccountTokenPurpose
+  createdAt DateTime            @default(now())
+  expiresAt DateTime
+
+  @@unique([accountId, purpose])
+  @@index([expiresAt])
+}
