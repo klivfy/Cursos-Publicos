@@ -10,7 +10,8 @@ export function middleware(request: NextRequest) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set(
     "Referrer-Policy",
-    request.nextUrl.pathname.startsWith("/alertas/")
+    request.nextUrl.pathname.startsWith("/alertas/") ||
+      request.nextUrl.pathname.startsWith("/conta/confirmar")
       ? "no-referrer"
       : "strict-origin-when-cross-origin",
   );
@@ -25,7 +26,8 @@ export function middleware(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   if (
     request.nextUrl.pathname.startsWith("/api") ||
-    request.nextUrl.pathname.startsWith("/admin")
+    request.nextUrl.pathname.startsWith("/admin") ||
+    request.nextUrl.pathname.startsWith("/conta")
   )
     response.headers.set("Cache-Control", "no-store");
   return response;
