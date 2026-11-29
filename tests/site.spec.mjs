@@ -266,3 +266,18 @@ test.describe("Controles em tela de toque", () => {
     await expect(menu).toBeFocused();
   });
 });
+
+test("início e detalhes usam o catálogo renderizado no servidor", async ({ page }) => {
+  const requests = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.startsWith("/api/courses/"))
+      requests.push(request.url());
+  });
+  await visit(page, "/");
+  await expect(page.locator(".course").first()).toBeVisible();
+  await visit(page, detail);
+  await page.getByRole("button", { name: "Salvar nos favoritos" }).click();
+  await page.reload();
+  await expect(page.locator(".enroll [data-fav]")).toHaveAttribute("aria-pressed", "true");
+  expect(requests).toEqual([]);
+});
