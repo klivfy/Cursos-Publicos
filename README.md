@@ -34,13 +34,18 @@ npm run dev
 
 ### Vercel + Supabase
 
-Na Vercel, configure `DATABASE_URL` com a conexão **pooler** do Supabase para `Production`, `Preview` e `Development`. Configure `DIRECT_URL` com a conexão direta do Supabase, usada pelas migrations. Nunca coloque essas URLs em arquivos versionados ou em variáveis `NEXT_PUBLIC_*`.
+Na Vercel, configure `DATABASE_URL` com o **pooler** do Supabase correspondente a cada ambiente. Reserve a conexão do Toolsfy de produção para `Production` e use bancos isolados para Preview e Development. Configure `DIRECT_URL` com a conexão de migrations desse mesmo banco. Nunca coloque essas URLs em arquivos versionados ou em variáveis `NEXT_PUBLIC_*`.
 
-Depois de configurar as variáveis, aplique as migrations a partir de um ambiente seguro com acesso ao banco:
+Em `Production`, configure `APP_ENV=production`, `APP_BASE_URL=https://cp.toolsfy.com.br` e `APP_VERSION` com o identificador da revisão. Faça um novo deploy após alterar essas variáveis.
+
+Para uma próxima migration, confira o histórico e aplique as mudanças a partir de um ambiente seguro com acesso ao banco:
 
 ```sh
-DATABASE_URL="$DIRECT_URL" npm run db:migrate
+npx prisma migrate status
+npm run db:migrate
 ```
+
+As seis migrations iniciais do Toolsfy já foram registradas em `public._prisma_migrations` após conferência do esquema e dos checksums. O histórico do Supabase também registra a restrição de execução de `rls_auto_enable` para os perfis de cliente. O Curso Público acessa as tabelas no servidor via Prisma e mantém RLS habilitado sem políticas para acesso direto de clientes.
 
 O deploy da Vercel deve executar apenas o build da aplicação. Migrations não devem rodar automaticamente em cada função ou em cada request. Após o primeiro deploy, valide `/api/health/`, autenticação, consultas públicas e operações administrativas no ambiente Preview antes de promover para Production.
 

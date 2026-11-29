@@ -18,3 +18,11 @@ A origem do CPS é consultada manualmente. O cadastro aceita URLs do portal MOOC
 ## Evidência de homologação
 
 A aprovação antecipada ficou bloqueada pelo servidor para ambos os cursos. Depois da revisão e da aprovação, os detalhes públicos continuaram retornando HTTP 404. A publicação retornou os dois registros na busca com os filtros **On-line** e **Sem seleção**, com detalhes HTTP 200. Cada registro teve quatro eventos de histórico, da criação à publicação. O ensaio da Enap também confirmou a reimportação sem mudanças. A homologação externa depende de uma instância protegida.
+
+## Lote 3 · primeira ficha para o Toolsfy
+
+Em 28/11/2026, a categoria pública do CPS listava **Gestão do tempo** e apontava para a sala 200. O portal MOOC confirmava gratuidade e certificado após a conclusão das atividades. A seção **Cursos livres – MOOC** da Carta de Serviços confirmava o ingresso sem teste de seleção. A carga horária específica e o período de inscrição ficaram a confirmar. [Ficha editorial do lote](lote-3-cps.json)
+
+No painel, o editor pode localizar o registro pela fonte `cps-mooc` e pelo identificador `gestao-do-tempo`. Se for novo, deve usar os campos de `draft` em **Cadastrar rascunho**. Os campos de `review` correspondem à revisão da oferta. A data indica a conferência das fontes, em UTC. Uma nova conferência deve registrar sua própria data.
+
+O ensaio em PostgreSQL 16 local passou pelo login de um editor, pelo cadastro manual e pelas APIs da aplicação. O segundo cadastro retornou 409. A tentativa de aprovar a ficha incompleta retornou 422. O detalhe público retornou 404 após a criação e após a aprovação. A publicação gerou o quarto evento de histórico e tornou a oferta visível na página inicial, no detalhe e na busca com os filtros **On-line** e **Sem seleção**.

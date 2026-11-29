@@ -1,0 +1,25 @@
+{
+  "sourceKey": "cps-mooc",
+  "draft": {
+    "externalId": "gestao-do-tempo",
+    "title": "Gestão do tempo",
+    "knowledgeArea": "Desenvolvimento pessoal",
+    "officialUrl": "https://cursosmooc.cps.sp.gov.br/course/index.php?categoryid=4",
+    "observation": "Em 28/11/2026, a categoria pública do CPS listava Gestão do tempo e apontava para a sala 200. A ficha usa o catálogo público como ponto de entrada."
+  },
+  "review": {
+    "summary": "Curso livre on-line do Centro Paula Souza sobre gestão do tempo. Cada participante estuda no próprio ritmo.",
+    "modality": "ONLINE",
+    "free": true,
+    "admissionMethod": "NONE",
+    "admissionAssessment": false,
+    "lottery": false,
+    "targetAudience": "Aberto a qualquer pessoa.",
+    "certificate": true,
+    "certificateRequirements": "Concluir todas as etapas e atividades propostas.",
+    "registrationStatus": "UNCONFIRMED",
+    "evidenceExcerpt": "A categoria lista a oferta. A Carta de Serviços, na seção Cursos livres – MOOC, informa que qualquer pessoa pode se inscrever e começar a estudar sem teste de seleção. O portal MOOC confirma gratuidade, estudo no próprio ritmo e certificado após todas as atividades.",
+    "evidenceLocation": "https://www.cps.sp.gov.br/institucional/carta-de-servicos/ e https://cursosmooc.cps.sp.gov.br/?lang=pt_br",
+    "verifiedAt": "2026-11-29T01:33:00.000Z"
+  }
+}

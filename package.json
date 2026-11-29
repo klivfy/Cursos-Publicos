@@ -28,7 +28,8 @@
     "maintenance:expire": "node --env-file-if-exists=.env --import tsx scripts/cleanup.ts",
     "db:rehearse-restore": "node scripts/rehearse-backup.mjs",
     "maintenance:retention-preview": "node --env-file-if-exists=.env --import tsx scripts/retention-preview.ts",
-    "staging:check": "node scripts/check-staging.mjs"
+    "staging:check": "node scripts/check-staging.mjs",
+    "smoke:check": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
