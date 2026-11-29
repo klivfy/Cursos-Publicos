@@ -111,19 +111,17 @@ export async function catalogQuery(
   const facetExpressions = Object.entries(expressions).flatMap(
     ([key, value]) => [Prisma.sql`${key}`, value],
   );
-  const [counts, rows, facets, summary] = await db.$transaction(
+  const [rows, facets, summary] = await db.$transaction(
     [
-      db.$queryRaw<{ total: bigint }[]>(
-        Prisma.sql`${cte} SELECT count(*) total FROM items WHERE ${where}`,
-      ),
       db.$queryRaw<PublishedRow[]>(
         Prisma.sql`${cte} SELECT ${selection} FROM items WHERE ${where} ORDER BY ${order}, d->>'slug' LIMIT 6 OFFSET ${(query.page - 1) * 6}`,
       ),
       db.$queryRaw<{ key: string; value: string; count: bigint }[]>(
         Prisma.sql`${cte} SELECT f.key,f.value,count(*) count FROM items CROSS JOIN LATERAL jsonb_each_text(jsonb_build_object(${Prisma.join(facetExpressions)})) f WHERE status NOT IN ('Encerrado','Suspenso') AND f.value IS NOT NULL GROUP BY f.key,f.value ORDER BY f.key,f.value LIMIT 500`,
       ),
-      db.$queryRaw<{ open: bigint; online: bigint; institutions: bigint }[]>(
+      db.$queryRaw<{ total: bigint; open: bigint; online: bigint; institutions: bigint }[]>(
         Prisma.sql`${cte} SELECT
+          count(*) FILTER (WHERE ${where}) AS total,
           count(*) FILTER (WHERE status IN ('Inscrições abertas','Fluxo contínuo','Últimas 48 horas')) AS open,
           count(*) FILTER (WHERE d->>'modality'='ONLINE') AS online,
           count(DISTINCT d->>'institutionId') AS institutions
@@ -134,7 +132,7 @@ export async function catalogQuery(
   );
   return {
     items: rows.map((row) => present(row, now)),
-    total: Number(counts[0].total),
+    total: Number(summary[0].total),
     page: query.page,
     pageSize: 6,
     summary: {
