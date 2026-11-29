@@ -1,5 +1,6 @@
 import { hash, verify } from "@node-rs/argon2";
 import { z } from "zod";
+import type { AccountTokenPurpose, Prisma } from "@prisma/client";
 import { database } from "../../lib/database";
 import { AppError, digest, rateLimit, token } from "../../lib/security";
 import { LocalMailbox } from "../alerts/transport";
@@ -90,6 +91,28 @@ export async function register(input: unknown) {
   };
 }
 
+async function consumeChallenge(
+  tx: Prisma.TransactionClient,
+  tokenHash: string,
+  purpose: AccountTokenPurpose,
+) {
+  const challenge = await tx.publicAccountToken.findUnique({
+    where: { tokenHash: tokenHash },
+  });
+  if (!challenge || challenge.purpose !== purpose)
+    throw new AppError(400, "Link inválido ou expirado.");
+  await tx.$queryRaw`SELECT id FROM "PublicAccount" WHERE id = ${challenge.accountId} FOR UPDATE`;
+  const removed = await tx.publicAccountToken.deleteMany({
+    where: {
+      tokenHash: tokenHash,
+      purpose,
+      expiresAt: { gt: new Date() },
+    },
+  });
+  if (!removed.count) throw new AppError(400, "Link inválido ou expirado.");
+  return challenge.accountId;
+}
+
 export async function confirm(input: unknown) {
   const data = z
     .object({
@@ -101,22 +124,14 @@ export async function confirm(input: unknown) {
     .parse(input);
   const passwordHash = await hash(data.password, options);
   return database().$transaction(async (tx) => {
-    const challenge = await tx.publicAccountToken.findUnique({
-      where: { tokenHash: digest(data.token) },
-    });
-    if (!challenge) throw new AppError(400, "Link inválido ou expirado.");
-    await tx.$queryRaw`SELECT id FROM "PublicAccount" WHERE id = ${challenge.accountId} FOR UPDATE`;
-    const removed = await tx.publicAccountToken.deleteMany({
-      where: {
-        tokenHash: digest(data.token),
-        purpose: "VERIFY_EMAIL",
-        expiresAt: { gt: new Date() },
-      },
-    });
-    if (!removed.count) throw new AppError(400, "Link inválido ou expirado.");
+    const accountId = await consumeChallenge(
+      tx,
+      digest(data.token),
+      "VERIFY_EMAIL",
+    );
     const updated = await tx.publicAccount.updateMany({
       where: {
-        id: challenge.accountId,
+        id: accountId,
         emailVerifiedAt: null,
         disabledAt: null,
       },
@@ -129,6 +144,90 @@ export async function confirm(input: unknown) {
     if (!updated.count) throw new AppError(400, "Link inválido ou expirado.");
     return { message: "Conta confirmada. Você já pode entrar." };
   });
+}
+
+export async function requestReset(input: unknown) {
+  const { email } = z.object({ email: emailSchema }).strict().parse(input);
+  if (!["test", "development"].includes(process.env.APP_ENV || ""))
+    throw new AppError(503, "Recuperação temporariamente indisponível.");
+
+  await rateLimit("public-reset-email", email, 4, 3600);
+  const message =
+    "Se houver uma conta confirmada para esse endereço, enviaremos as instruções.";
+  if (!email.endsWith("@example.test")) return { message };
+  const db = database();
+  const value = token();
+  const tokenHash = digest(value);
+  const issued = await db.$transaction(async (tx) => {
+    const [account] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "PublicAccount" WHERE email = ${email}
+      AND "emailVerifiedAt" IS NOT NULL AND "disabledAt" IS NULL FOR UPDATE`;
+    if (!account) return false;
+    const purpose = "RESET_PASSWORD" as const;
+    const dates = {
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 30 * 60_000),
+    };
+    await tx.publicAccountToken.upsert({
+      where: { accountId_purpose: { accountId: account.id, purpose } },
+      create: { accountId: account.id, purpose, tokenHash, ...dates },
+      update: { tokenHash, ...dates },
+    });
+    return true;
+  });
+  if (issued) {
+    try {
+      const link = new URL(
+        "/conta/redefinir/#token=" + value,
+        process.env.APP_BASE_URL || "http://localhost:3000",
+      );
+      await new LocalMailbox().send({
+        to: email,
+        subject: "Redefinir sua senha no Curso Público",
+        text:
+          "Para escolher uma nova senha em até 30 minutos, acesse " + link.href,
+      });
+    } catch {
+      await db.publicAccountToken.deleteMany({ where: { tokenHash } });
+      console.error(
+        "Falha na entrega da mensagem de recuperação de conta pública.",
+      );
+    }
+  }
+  return { message };
+}
+
+export async function resetPassword(input: unknown) {
+  const data = z
+    .object({ token: tokenSchema, password: passwordSchema })
+    .strict()
+    .parse(input);
+  const tokenHash = digest(data.token);
+  const db = database();
+  const valid = await db.publicAccountToken.findFirst({
+    where: {
+      tokenHash,
+      purpose: "RESET_PASSWORD",
+      expiresAt: { gt: new Date() },
+    },
+    select: { accountId: true },
+  });
+  if (!valid) throw new AppError(400, "Link inválido ou expirado.");
+  const passwordHash = await hash(data.password, options);
+  await db.$transaction(async (tx) => {
+    const accountId = await consumeChallenge(tx, tokenHash, "RESET_PASSWORD");
+    const changed = await tx.publicAccount.updateMany({
+      where: {
+        id: accountId,
+        emailVerifiedAt: { not: null },
+        disabledAt: null,
+      },
+      data: { passwordHash },
+    });
+    if (!changed.count) throw new AppError(400, "Link inválido ou expirado.");
+    await tx.publicAccountSession.deleteMany({ where: { accountId } });
+  });
+  return { message: "Senha atualizada. Entre novamente com a nova senha." };
 }
 
 let dummy: Promise<string> | undefined;

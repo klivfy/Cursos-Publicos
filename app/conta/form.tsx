@@ -46,7 +46,7 @@ export function AccountForm({
     }
   }
   return (
-    <form className="formgrid" onSubmit={submit}>
+    <form method="post" action={action} className="formgrid" onSubmit={submit}>
       <fieldset className="full admin-fields" disabled={busy}>
         {children}
       </fieldset>

@@ -28,6 +28,9 @@ export default function Login() {
         <button className="btn">Entrar</button>
       </AccountForm>
       <p>
+        <a href="/conta/recuperar/">Esqueci minha senha</a>
+      </p>
+      <p>
         <a href="/conta/cadastro/">Criar conta</a>
       </p>
       <a href="/cursos/">Voltar ao catálogo</a>

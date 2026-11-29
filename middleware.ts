@@ -11,7 +11,8 @@ export function middleware(request: NextRequest) {
   response.headers.set(
     "Referrer-Policy",
     request.nextUrl.pathname.startsWith("/alertas/") ||
-      request.nextUrl.pathname.startsWith("/conta/confirmar")
+      request.nextUrl.pathname.startsWith("/conta/confirmar") ||
+      request.nextUrl.pathname.startsWith("/conta/redefinir")
       ? "no-referrer"
       : "strict-origin-when-cross-origin",
   );
