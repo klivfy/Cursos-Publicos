@@ -1,0 +1,72 @@
+{
+  "name": "curso-publico",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "dev": "node scripts/dev.mjs",
+    "build": "next build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint app public/js src scripts tests",
+    "test": "node --test tests/data.test.mjs",
+    "test:e2e": "playwright test",
+    "db:start": "docker compose up -d --wait postgres",
+    "db:stop": "docker compose stop postgres",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "node --env-file-if-exists=.env --import tsx scripts/seed.ts",
+    "db:reset": "node --env-file-if-exists=.env scripts/reset.mjs",
+    "db:studio": "prisma studio",
+    "db:generate": "prisma generate",
+    "create-admin": "node --env-file-if-exists=.env --import tsx scripts/create-admin.ts",
+    "test:domain": "node --env-file-if-exists=.env --import tsx --test tests/domain.test.ts tests/duplicates.test.ts tests/evg-catalog.test.ts",
+    "test:integration": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/persistence.test.ts tests/mvp.integration.test.ts",
+    "start": "next start",
+    "import:fixtures": "node --env-file-if-exists=.env --import tsx scripts/import.ts",
+    "import:source": "node --env-file-if-exists=.env --import tsx scripts/import.ts",
+    "security:scan": "node scripts/check-secrets.mjs",
+    "ci:validate": "node scripts/ci.mjs",
+    "maintenance:expire": "node --env-file-if-exists=.env --import tsx scripts/cleanup.ts",
+    "db:rehearse-restore": "node scripts/rehearse-backup.mjs",
+    "maintenance:retention-preview": "node --env-file-if-exists=.env --import tsx scripts/retention-preview.ts",
+    "staging:check": "node scripts/check-staging.mjs"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "2.2.2",
+    "@prisma/client": "6.19.3",
+    "csv-parse": "7.0.3",
+    "next": "^15.5.0",
+    "pg": "8.23.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10",
+    "@playwright/test": "^1.55",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22",
+    "@types/pg": "8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "prisma": "6.19.3",
+    "tailwindcss": "^4",
+    "tsx": "4.23.15",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8"
+  },
+  "overrides": {
+    "postcss": "8.5.33",
+    "effect": "3.22.1",
+    "deepmerge-ts": "8.0.0"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "prisma@6.19.3": true,
+    "esbuild@0.28.2": true
+  }
+}

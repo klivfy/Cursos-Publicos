@@ -1,0 +1,13 @@
+# Inventário preliminar — revisão jurídica necessária
+| Dado | Finalidade/justificativa preliminar | Armazenamento | Retenção proposta | Acesso/exclusão |
+|---|---|---|---|---|
+| Endereço fictício, filtros e aceite versionado | Testar o fluxo de alertas em ambientes controlados | Alert no PostgreSQL | Não confirmado ou cancelado: 30 dias propostos | Equipe autorizada, cancelamento por link e exclusão administrativa conforme procedimento |
+| Categoria, texto opcional e resolução de relato | Correção do catálogo, hipótese legal a definir pelo controlador | UserReport | 12 meses após resolução, prazo proposto | Operador, editor e admin. Admin pode remover mensagem e resolução com histórico da ação |
+| Nome/e-mail de administrador e hash | Controle de acesso da equipe | AdministrativeUser | Enquanto acesso ativo; revisão no desligamento | Admin, desativação imediata |
+| Hash de sessão e expiração | Autenticação | Session | 8 horas; limpeza diária recomendada | Aplicação; revogação no logout |
+| Auditoria e histórico | Rastreabilidade editorial | AuditEvent/CourseChange | 24 meses, sujeito a revisão | Equipe; restrição de acesso |
+| Chave HMAC de limitação | Prevenir abuso sem guardar IP diretamente | RateLimit | Janela de 10 minutos; limpeza diária | Aplicação |
+| E-mail e links de teste | Validação local do fluxo | .local-mail, arquivos 0600 | Apagar após teste, máximo 7 dias | Operador do ambiente |
+| Favoritos | Conveniência local | localStorage do navegador. Identificadores consultados na API ao abrir a lista | Até remoção pelo visitante no navegador | Nenhuma lista é persistida no banco pelo catálogo. Revisar logging da consulta na infraestrutura |
+
+Não coletamos CPF, RG, nascimento, documentos, histórico acadêmico ou endereço residencial. Não solicite dados sensíveis em mensagens. As retenções são propostas e precisam de implementação operacional/supervisão antes de produção.

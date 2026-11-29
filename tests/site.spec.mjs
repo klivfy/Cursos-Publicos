@@ -1,0 +1,245 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mkdirSync } from "node:fs";
+async function visit(page, route) {
+  await page.goto(route);
+  await page.locator('#app[data-ready="true"]').waitFor();
+}
+const detail = "/cursos/introducao-a-programacao-com-python/";
+const routes = [
+  "/",
+  "/cursos/",
+  "/cursos/?mode=On-line",
+  detail,
+  "/favoritos/",
+  "/design-system/",
+  "/alertas/",
+  "/como-funciona/",
+  "/para-instituicoes/",
+  "/privacidade/",
+  "/termos/",
+  "/acessibilidade/",
+];
+test("identidade institucional e documentos públicos funcionam sem consultar o catálogo", async ({
+  page,
+}) => {
+  await page.route("**/api/courses/**", (request) => request.abort());
+  await visit(page, "/termos/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Termos de Uso",
+  );
+  await expect(page.locator("main")).toContainText(
+    "Klivfy Tecnologia e Consultoria em TI LTDA",
+  );
+  await expect(page.locator("footer")).toContainText("68.027.889/0001-34");
+  await expect(
+    page.locator("footer").getByRole("link", { name: "Sobre a Klivfy" }),
+  ).toHaveAttribute("href", "https://klivfy.com/pt-BR/institucional");
+  await page
+    .getByRole("link", { name: "Aviso de Privacidade do Curso Público" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Privacidade",
+  );
+  await expect(page.locator("main")).toContainText(
+    "um projeto da Klivfy Tecnologia",
+  );
+});
+test("busca, filtros, favoritos e relato", async ({ page }) => {
+  await visit(page, "/");
+  await page.getByLabel("O que você quer aprender?").fill("python");
+  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await expect(page.locator(".course")).toHaveCount(1);
+  await page.getByText("Ver detalhes", { exact: true }).click();
+  await page.getByRole("button", { name: "Salvar nos favoritos" }).click();
+  await page
+    .getByRole("button", { name: "Reportar informação incorreta" })
+    .click();
+  await page
+    .getByLabel("Qual informação precisa de correção?")
+    .fill("Conferir carga horária.");
+  await page.getByRole("button", { name: "Enviar relato" }).click();
+  await expect(page.locator(".formmsg:visible")).toContainText(
+    "Relato enviado",
+  );
+  await page.keyboard.press("Escape");
+  await page.locator(".favlink").click();
+  await expect(page.locator(".course")).toHaveCount(1);
+  await page.reload();
+  await page.getByRole("button", { name: "Apagar todos os favoritos" }).click();
+  await expect(page.locator("h1")).toHaveText(
+    "Você ainda não salvou nenhum curso.",
+  );
+  expect(await page.evaluate(() => localStorage.getItem("cp-favoritos"))).toBe(
+    null,
+  );
+  await page.evaluate(() =>
+    localStorage.setItem("cp-favoritos", JSON.stringify(["curso-arquivado"])),
+  );
+  await visit(page, "/favoritos/");
+  await expect(
+    page.getByText("Os cursos salvos estão indisponíveis."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Apagar todos os favoritos" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Você ainda não salvou nenhum curso.",
+  );
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator("main .btn").click();
+  await page.getByRole("button", { name: /Filtros/ }).click();
+  await expect(page.locator("#drawer")).toBeVisible();
+  await page
+    .locator("#drawer")
+    .getByLabel(/On-line/)
+    .check();
+  await page.getByRole("button", { name: "Ver resultados" }).click();
+  await page.getByLabel("Remover filtro On-line").click();
+  const catalog = await (await page.request.get("/api/courses/")).json();
+  await expect(page.locator(".results h2")).toHaveText(
+    `${catalog.total} cursos`,
+  );
+});
+test("alerta com validação, prévia e sucesso", async ({ page }) => {
+  await visit(page, "/alertas/");
+  await page.getByRole("button", { name: "Criar alerta" }).click();
+  await expect(page.locator(".formmsg")).toContainText("Preencha");
+  await page.getByLabel("Assunto de interesse").fill("tecnologia");
+  await page.getByLabel("Modalidade").selectOption("On-line");
+  await page.getByLabel("E-mail", { exact: true }).fill("teste@example.test");
+  await page.getByLabel(/Concordo/).check();
+  await expect(page.locator(".preview")).toContainText("tecnologia");
+  await page.getByRole("button", { name: "Criar alerta" }).click();
+  await expect(page.locator(".formmsg")).toContainText("Alerta criado");
+});
+test("menu por teclado e estados", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await visit(page, "/");
+  await page.getByRole("button", { name: "Abrir menu" }).press("Enter");
+  await page.locator("#menu").getByText("Como funciona").click();
+  await expect(page.locator("h1")).toHaveText("Como funciona");
+  await visit(page, "/design-system/");
+  const field = page.getByLabel("Estado da interface");
+  for (const value of await field.locator("option").allTextContents()) {
+    await field.selectOption(value);
+    await expect(page.locator("#scenario [role=status]")).not.toBeEmpty();
+  }
+});
+for (const [width, height] of [
+  [320, 700],
+  [375, 812],
+  [768, 1024],
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+])
+  test("layout " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const [i, route] of routes.entries()) {
+      await visit(page, route);
+      await page.locator("h1").waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      );
+      expect(overflow, route + " a " + width + " px").toBe(false);
+      if ([375, 768, 1440].includes(width) && i < 6) {
+        if (i === 4) {
+          await visit(page, detail);
+          await page
+            .getByRole("button", { name: "Salvar nos favoritos" })
+            .click();
+          await visit(page, route);
+          await page.locator(".course").waitFor();
+        }
+        mkdirSync("screenshots/mvp", { recursive: true });
+        await page.screenshot({
+          path:
+            "screenshots/mvp/" +
+            [
+              "inicio",
+              "catalogo",
+              "filtros",
+              "detalhes",
+              "favoritos",
+              "design-system",
+            ][i] +
+            "-" +
+            width +
+            ".png",
+          fullPage: true,
+        });
+      }
+    }
+  });
+test("axe nas rotas", async ({ page }) => {
+  for (const route of routes) {
+    await visit(page, route);
+    await page.locator("h1").waitFor();
+    const result = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+      route,
+    ).toEqual([]);
+  }
+});
+test("contraste forçado, movimento reduzido e teclado", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 730 });
+  await visit(page, "/cursos/");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".skip")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+  const button = page.getByRole("button", { name: /Filtros/ });
+  await button.press("Enter");
+  await expect(page.locator("#drawer [data-close]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+});
+test("erro de carregamento e nova tentativa", async ({ page }) => {
+  await page.route("**/api/courses/**", (r) =>
+    r.fulfill({ status: 503, body: "Indisponível" }),
+  );
+  await page.goto("/cursos/");
+  await expect(page.locator("h1")).toHaveText(
+    "Não foi possível carregar os cursos",
+  );
+  await page.unroute("**/api/courses/**");
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  const catalog = await (await page.request.get("/api/courses/")).json();
+  await expect(page.locator(".results h2")).toHaveText(
+    `${catalog.total} cursos`,
+  );
+});
+test("curso por sorteio e busca sem resultado", async ({ page }) => {
+  await visit(page, "/cursos/fundamentos-da-gestao-publica/");
+  await expect(page.locator(".tint")).toContainText("Seleção por sorteio");
+  await expect(page.locator(".tint")).not.toContainText("Sem seleção");
+  await visit(page, "/cursos/?q=xyz-inexistente");
+  await expect(
+    page.getByRole("heading", { name: "Nenhum curso encontrado" }),
+  ).toBeVisible();
+});
+test("refluxo com ampliação de 200%", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const route of [
+    "/",
+    "/cursos/",
+    detail,
+    "/alertas/",
+    "/design-system/",
+  ]) {
+    await visit(page, route);
+    await page.evaluate(() => {
+      document.documentElement.style.zoom = "2";
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      route,
+    ).toBe(true);
+  }
+});

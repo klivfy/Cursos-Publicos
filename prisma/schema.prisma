@@ -1,0 +1,322 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum PublicSphere {
+  FEDERAL
+  STATE
+  MUNICIPAL
+}
+
+enum Modality {
+  ONLINE
+  IN_PERSON
+  HYBRID
+}
+
+enum AdmissionMethod {
+  NONE
+  FIRST_COME
+  LOTTERY
+  ENTRANCE_EXAM
+  TEST
+  CURRICULUM_REVIEW
+  INTERVIEW
+  OTHER
+  UNKNOWN
+}
+
+enum RegistrationStatus {
+  UPCOMING
+  OPEN
+  CLOSING_SOON
+  CONTINUOUS
+  WAITLIST
+  CLOSED
+  SUSPENDED
+  UNCONFIRMED
+}
+
+enum EditorialStatus {
+  IMPORTED
+  IN_REVIEW
+  APPROVED
+  PUBLISHED
+  OUTDATED
+  REJECTED
+  ARCHIVED
+}
+
+enum Role {
+  OPERATOR
+  EDITOR
+  ADMIN
+}
+
+model Institution {
+  id           String       @id @default(cuid())
+  name         String
+  slug         String       @unique
+  acronym      String
+  publicSphere PublicSphere
+  stateCode    String?
+  city         String?
+  officialUrl  String?
+  active       Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  courses      Course[]
+  sources      Source[]
+
+  @@index([name])
+  @@index([acronym])
+  @@index([publicSphere, stateCode])
+}
+
+model Source {
+  id                    String            @id @default(cuid())
+  key                   String            @unique
+  name                  String
+  institutionId         String?
+  institution           Institution?      @relation(fields: [institutionId], references: [id])
+  type                  String
+  baseUrl               String?
+  termsUrl              String?
+  robotsUrl             String?
+  publicAccessConfirmed Boolean           @default(false)
+  collectionAllowed     Boolean           @default(false)
+  collectionFrequency   Int               @default(86400)
+  active                Boolean           @default(false)
+  lastRunAt             DateTime?
+  lastSuccessAt         DateTime?
+  lastErrorAt           DateTime?
+  lastErrorMessage      String?
+  nextRunAt             DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  courses               Course[]
+  records               RawSourceRecord[]
+  runs                  ImportRun[]
+}
+
+model Course {
+  id                      String             @id @default(cuid())
+  institutionId           String
+  institution             Institution        @relation(fields: [institutionId], references: [id])
+  sourceId                String
+  source                  Source             @relation(fields: [sourceId], references: [id])
+  externalId              String
+  title                   String
+  slug                    String             @unique
+  summary                 String             @default("")
+  description             String             @default("")
+  knowledgeArea           String
+  courseType              String             @default("Livre")
+  modality                Modality?
+  free                    Boolean?
+  registrationStatus      RegistrationStatus @default(UNCONFIRMED)
+  registrationStart       DateTime?
+  registrationEnd         DateTime?
+  courseStart             DateTime?
+  courseEnd               DateTime?
+  continuousEnrollment    Boolean            @default(false)
+  workloadHours           Int?
+  vacancies               Int?
+  targetAudience          String?
+  minimumEducation        String?
+  admissionMethod         AdmissionMethod    @default(UNKNOWN)
+  admissionAssessment     Boolean?
+  lottery                 Boolean            @default(false)
+  courseAssessmentType    String             @default("UNKNOWN")
+  certificate             Boolean?
+  certificateRequirements String?
+  prerequisites           String?
+  accessibilityInfo       String?
+  stateCode               String?
+  city                    String?
+  officialUrl             String?
+  canonicalUrl            String?
+  evidenceExcerpt         String?
+  evidenceLocation        String?
+  confidenceScore         Int                @default(0)
+  collectedAt             DateTime           @default(now())
+  verifiedAt              DateTime?
+  editorialStatus         EditorialStatus    @default(IMPORTED)
+  publishedAt             DateTime?
+  archivedAt              DateTime?
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  demo                    Boolean            @default(false)
+  version                 Int                @default(1)
+  contentHash             String
+  publishedData           Json?
+  warnings                Json               @default("[]")
+  changes                 CourseChange[]
+  reports                 UserReport[]
+  duplicatesFirst         DuplicateCandidate[] @relation("DuplicateFirst")
+  duplicatesSecond        DuplicateCandidate[] @relation("DuplicateSecond")
+
+  @@unique([sourceId, externalId])
+  @@index([editorialStatus, registrationStatus])
+  @@index([modality, knowledgeArea])
+  @@index([admissionMethod, certificate])
+  @@index([stateCode, city])
+  @@index([registrationEnd])
+}
+
+model RawSourceRecord {
+  id               String   @id @default(cuid())
+  sourceId         String
+  source           Source   @relation(fields: [sourceId], references: [id])
+  externalId       String
+  contentHash      String
+  rawData          Json
+  originalUrl      String?
+  fetchedAt        DateTime @default(now())
+  processingStatus String   @default("PENDING")
+  createdAt        DateTime @default(now())
+
+  @@unique([sourceId, externalId, contentHash])
+}
+
+model ImportRun {
+  id                String    @id @default(cuid())
+  sourceId          String
+  source            Source    @relation(fields: [sourceId], references: [id])
+  connectorVersion  String
+  status            String
+  startedAt         DateTime  @default(now())
+  finishedAt        DateTime?
+  itemsFound        Int       @default(0)
+  itemsCreated      Int       @default(0)
+  itemsUpdated      Int       @default(0)
+  itemsUnchanged    Int       @default(0)
+  itemsRejected     Int       @default(0)
+  itemsSentToReview Int       @default(0)
+  errorMessage      String?
+  metadata          Json      @default("{}")
+  changes           CourseChange[]
+
+  @@index([sourceId, startedAt], map: "ImportRun_source_started")
+}
+
+model CourseChange {
+  id              String   @id @default(cuid())
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id])
+  importRunId     String?
+  importRun       ImportRun? @relation(fields: [importRunId], references: [id], onDelete: Restrict, map: "CourseChange_run_fk")
+  changedByUserId String?
+  origin          String
+  changeType      String
+  beforeData      Json
+  afterData       Json
+  reason          String
+  createdAt       DateTime @default(now())
+
+  @@index([courseId, createdAt])
+}
+
+model DuplicateCandidate {
+  id               String    @id @default(cuid())
+  firstCourseId    String
+  firstCourse      Course @relation("DuplicateFirst", fields: [firstCourseId], references: [id], onDelete: Restrict, map: "Duplicate_first_fk")
+  secondCourseId   String
+  secondCourse     Course @relation("DuplicateSecond", fields: [secondCourseId], references: [id], onDelete: Restrict, map: "Duplicate_second_fk")
+  score            Int
+  reasons          Json
+  status           String    @default("PENDING")
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@unique([firstCourseId, secondCourseId])
+}
+
+model AdministrativeUser {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+}
+
+model Session {
+  id        String             @id @default(cuid())
+  tokenHash String             @unique
+  userId    String
+  user      AdministrativeUser @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  createdAt DateTime           @default(now())
+
+  @@index([expiresAt], map: "Session_expiry")
+}
+
+model Alert {
+  id                    String    @id @default(cuid())
+  email                 String
+  normalizedEmail       String    @unique
+  filters               Json
+  frequency             String
+  consent               Boolean
+  consentAt             DateTime
+  consentSource         String
+  consentVersion        String?
+  active                Boolean   @default(false)
+  verificationTokenHash String?
+  unsubscribeTokenHash  String?
+  verifiedAt            DateTime?
+  unsubscribedAt        DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([verificationTokenHash, unsubscribeTokenHash], map: "Alert_tokens")
+}
+
+model UserReport {
+  id               String    @id @default(cuid())
+  courseId         String
+  course           Course @relation(fields: [courseId], references: [id], onDelete: Restrict, map: "UserReport_course_fk")
+  category         String
+  message          String?
+  status           String    @default("NEW")
+  createdAt        DateTime  @default(now())
+  reviewedAt       DateTime?
+  reviewedByUserId String?
+  resolutionNote   String?
+  redactedAt       DateTime?
+
+  @@index([status, createdAt])
+}
+
+model AuditEvent {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json     @default("{}")
+  ipHash      String?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

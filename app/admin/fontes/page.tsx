@@ -1,0 +1,188 @@
+import { requireAdmin } from "../../../src/modules/authentication/context";
+import {
+  cpsMoocSourceKey,
+  listSources,
+} from "../../../src/modules/sources/service";
+import { listInstitutions } from "../../../src/modules/institutions/service";
+import { evgSourceKey } from "../../../src/connectors/real/evg-catalog";
+import { ActionForm } from "../components";
+export default async function Sources() {
+  const { user, csrf } = await requireAdmin();
+  const sources = await listSources();
+  const institutions = await listInstitutions();
+  return (
+    <>
+      <h1>Fontes e importações</h1>
+      <p>
+        Fontes de demonstração usam arquivos locais. A EV.G recebe o CSV oficial
+        pelo comando de importação. A coleta remota exige autorização.
+      </p>
+      {user.role === "ADMIN" && (
+        <details className="panel">
+          <summary>Cadastrar fonte</summary>
+          <ActionForm action="/api/admin/source/create/">
+            <input type="hidden" name="csrf" value={csrf} />
+            <label>
+              Identificador
+              <input name="key" required pattern="[a-z0-9-]{3,80}" />
+            </label>
+            <label>
+              Nome
+              <input name="name" required maxLength={150} />
+            </label>
+            <label>
+              Instituição
+              <select name="institutionId" required>
+                {institutions.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Formato
+              <select name="type">
+                {["CSV", "JSON", "API", "HTML", "PDF", "MANUAL"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              URL pública
+              <input name="baseUrl" type="url" required />
+            </label>
+            <label>
+              URL dos termos, quando conhecida
+              <input name="termsUrl" type="url" />
+            </label>
+            <p>
+              A fonte será criada desabilitada. O cadastro não autoriza coleta.
+            </p>
+            <button className="btn">Cadastrar fonte</button>
+          </ActionForm>
+        </details>
+      )}
+      {sources.map((s) => (
+        <section key={s.id} className="panel spaced">
+          <h2>{s.name}</h2>
+          <p>
+            {s.key} · {s.type} · {s.active ? "Ativa" : "Inativa"} ·{" "}
+            {s.collectionAllowed
+              ? "Coleta permitida"
+              : s.key === evgSourceKey
+                ? "Importação manual por CSV"
+                : s.key === cpsMoocSourceKey
+                  ? "Registro editorial manual"
+                  : "Aguardando autorização"}
+          </p>
+          <p>
+            Último sucesso: {s.lastSuccessAt?.toISOString() || "Nenhum"}
+            <br />
+            Última falha: {s.lastErrorAt?.toISOString() || "Nenhuma"}
+            <br />
+            Próxima execução sugerida:{" "}
+            {s.nextRunAt?.toISOString() || "Não agendada"}
+          </p>
+          {s.lastErrorMessage && <p role="status">{s.lastErrorMessage}</p>}
+          {user.role === "ADMIN" && (
+            <>
+              <details>
+                <summary>Configurar fonte</summary>
+                <ActionForm action="/api/admin/source/">
+                  <input type="hidden" name="csrf" value={csrf} />
+                  <input type="hidden" name="id" value={s.id} />
+                  <label>
+                    Status
+                    <select name="active" defaultValue={String(s.active)}>
+                      <option value="true">Ativa</option>
+                      <option value="false">Inativa</option>
+                    </select>
+                  </label>
+                  <label>
+                    Coleta autorizada
+                    <select
+                      name="collectionAllowed"
+                      defaultValue={String(s.collectionAllowed)}
+                    >
+                      <option value="true" disabled={s.type !== "FIXTURE"}>
+                        Sim
+                      </option>
+                      <option value="false">Não</option>
+                    </select>
+                  </label>
+                  <label>
+                    Intervalo sugerido em segundos
+                    <input
+                      name="collectionFrequency"
+                      type="number"
+                      min={3600}
+                      max={2592000}
+                      defaultValue={s.collectionFrequency}
+                    />
+                  </label>
+                  <button className="btn">Salvar fonte</button>
+                </ActionForm>
+              </details>
+              {s.key === evgSourceKey ? (
+                <p>
+                  Execute o CLI com o arquivo oficial. O painel registra o
+                  resultado abaixo.
+                </p>
+              ) : s.key === cpsMoocSourceKey ? (
+                <p>Use o cadastro de rascunhos na página de cursos.</p>
+              ) : (
+                <ActionForm action="/api/admin/import/">
+                  <input type="hidden" name="csrf" value={csrf} />
+                  <input type="hidden" name="key" value={s.key} />
+                  <label>
+                    Modo
+                    <select name="dryRun">
+                      <option value="true">Simular sem alterar cursos</option>
+                      <option value="false">Importar para revisão</option>
+                    </select>
+                  </label>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      required
+                      name="confirmed"
+                      value="true"
+                    />
+                    Confirmo a execução para esta fonte.
+                  </label>
+                  <button
+                    disabled={!s.active || !s.collectionAllowed}
+                    className="btn"
+                  >
+                    Executar coleta
+                  </button>
+                </ActionForm>
+              )}
+            </>
+          )}
+          <h3>Últimas execuções</h3>
+          {s.runs.length === 0 && <p>Nenhuma execução.</p>}
+          {s.runs.map((r) => (
+            <details key={r.id}>
+              <summary>
+                {r.status} · {r.startedAt.toISOString()}
+              </summary>
+              <p>
+                Execução {r.id} · conector {r.connectorVersion}
+              </p>
+              <p>
+                {r.itemsFound} encontrados; {r.itemsCreated} criados;{" "}
+                {r.itemsUpdated} atualizados; {r.itemsUnchanged} sem mudança;{" "}
+                {r.itemsRejected} rejeitados; {r.itemsSentToReview} para
+                revisão.
+              </p>
+              <p>{r.errorMessage}</p>
+              <pre>{JSON.stringify(r.metadata, null, 2)}</pre>
+            </details>
+          ))}
+        </section>
+      ))}
+    </>
+  );
+}

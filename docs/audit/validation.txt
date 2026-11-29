@@ -1,0 +1,22 @@
+Execução em 26/11/2026 — fundação persistente
+
+Node 24.22.3, PostgreSQL 16.16, Prisma 6.19.3.
+npm install — sucesso.
+npm run db:generate — sucesso.
+npm run db:migrate — migration 202611260001_foundation aplicada em banco vazio.
+npm run db:seed — 24 cursos criados, todos em IN_REVIEW.
+npm run test:integration — 1 teste composto passou. Exercitou seed repetido, operador impedido de aprovar, aprovação/publicação por editor, snapshot preservado, histórico e conflito de versão concorrente.
+npm run test:domain — 6 testes passaram.
+npm test — 3 testes existentes passaram.
+npm run lint — passou, incluindo src.
+npm run typecheck — passou.
+npm run build — passou, 36 páginas estáticas.
+npm audit --json — zero vulnerabilidades reportadas após overrides testados.
+git diff --check — passou.
+
+Docker Compose — configuração entregue, execução não verificada. Docker não está instalado no executor.
+E2E nesta revisão — não reexecutado. O baseline anterior registrou 14 testes aprovados.
+Interface pública — continua lendo public/cursos.json.
+Autenticação web, painel editorial, conectores, alertas e relatos persistentes — pendentes.
+Publicação remota — não executada.
+

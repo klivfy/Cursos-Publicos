@@ -1,0 +1,77 @@
+# Validação do MVP · 27 de novembro de 2026
+
+O projeto saiu da exportação estática para Next.js com banco persistente. As rotas públicas, componentes, fontes, ilustrações, tokens e capturas anteriores foram preservados. Os indicadores da página inicial agora refletem os cursos publicados no banco.
+
+A auditoria de partida está em [baseline.md](baseline.md). O desenvolvimento foi mantido na branch local `feature/mvp-editorial`. A versão hospedada do protótipo continua separada do MVP.
+
+| Verificação | Resultado | Evidência |
+|---|---|---|
+| Instalação | Passou | `npm ci`, Node 24.22.3, npm 11.19.1 |
+| Prisma Client | Passou | `npm run db:generate` |
+| Migration | Passou | `npm run db:migrate` em PostgreSQL 16.16 vazio, três migrations |
+| Seed | Passou | `npm run db:seed`, 24 criados. Reexecução idempotente na integração. |
+| Lint | Passou | `npm run lint` com a configuração existente |
+| Typecheck | Passou | `npm run typecheck` |
+| Testes | Passaram | 3 de dados, 10 de domínio, 11 entradas na suite de integração, incluindo subtestes |
+| Bootstrap | Passou | `npm run create-admin -- --role=EDITOR`, senha via stdin e login verificado no E2E |
+| E2E | Passou | 19 testes em Chromium com Next.js em modo de produção e APP_ENV=test |
+| Build | Passou | `npm run build` |
+| Conector fixture | Passou | Importação pelo painel e integração com criação, repetição, mudança crítica, dry-run, falha parcial e trava por fonte |
+| Conector real | Desabilitado | A URL de exportação EV.G devolveu HTML. Contrato do CSV e permissão de coleta não confirmados. |
+| Dependências | Passou | `npm audit --audit-level=high`, 0 vulnerabilidades reportadas no momento da execução |
+| Busca de segredos | Passou | `npm run security:scan`, varredura básica dos arquivos versionáveis |
+| Docker Compose | Não executado | Docker indisponível no executor. PostgreSQL usado diretamente. |
+| GitHub Actions remoto | Não executado | Workflow incluído no código. Equivalente local `npm run ci:validate` executado. |
+
+Os avisos conhecidos foram o ESLint 9.39.5 descontinuado no registry, a ausência do plugin de ESLint do Next e o aviso de configuração de proxy do executor. Nenhum bloqueou a execução. O lint existente é limitado e a varredura por assinaturas não comprova ausência de todo tipo de segredo.
+
+## Fluxos comprovados
+
+- Catálogo com busca, filtros, paginação e detalhes vindos do banco. Curso por sorteio aparece com rótulo distinto. Encerrados e suspensos ficam fora do catálogo padrão. Favoritos persistem no navegador.
+- Operador impedido de aprovar. Editor com login real edita, aprova, publica e consulta o histórico. Mutações verificam sessão, papel, origem e CSRF. Edições posteriores e mudanças críticas mantêm o snapshot público até decisão editorial. Versão otimista impede sobrescrita concorrente.
+- Importação de fixtures lê exemplos autorizados, registra execução e origem, normaliza e cria candidatos a duplicata sem mesclagem. Simulação não grava cursos ou originais. O painel mostra as contagens.
+- Relato anônimo persiste e tem resolução identificada. Alerta demonstrativo valida consentimento, preserva cadastro repetido, confirma e cancela com tokens de uso único e grava mensagens em uma caixa privada local.
+- Layout público sem rolagem horizontal indevida nas larguras 320, 375, 768, 1024, 1280 e 1440 px. Testes de teclado, cores forçadas, movimento reduzido e zoom de 200%. Axe sem violações nas rotas cobertas. Testes administrativos a 320 px.
+- 24 capturas em `screenshots/mvp/`. Dezoito mostram as seis telas públicas em três tamanhos. Seis mostram o painel e suas listas a 320 px.
+
+## Módulos e dados
+
+O esquema mantém Institution, Course, Source, RawSourceRecord, ImportRun, CourseChange, DuplicateCandidate, AdministrativeUser, Alert, UserReport e AuditEvent. Session e RateLimit apoiam a camada de segurança. As migrations adicionais criam a limitação persistente, índices para snapshots/listas e chaves estrangeiras para relatos, duplicatas e histórico de importação.
+
+A camada de servidor usa `src/modules/`, conectores em `src/connectors/` e Route Handlers em `app/api/`. Fronteiras, dados e revisão estão descritos em [architecture/](../architecture/overview.md). A sessão local preserva o modelo da fundação e é a divergência principal da preferência por Auth.js. Veja o [ADR](../decisions/0002-authentication.md). A instalação, variáveis, comandos e bootstrap estão no [README](../../README.md).
+
+## Pendências de homologação e produção
+
+| Item | Dependência e forma de concluir |
+|---|---|
+| Primeira fonte real | Confirmar exportação, formato, licença e frequência. Completar `src/connectors/real/adapter.ts` e rodar com revisão de origem em homologação. |
+| Runner remoto e implantação | Executar `.github/workflows/validate.yml` em GitHub e preparar ambiente Node com PostgreSQL separado, HTTPS e acesso protegido. Rodar o Compose no ambiente de destino. |
+| Operação | Exercitar os runbooks de backup, restauração e incidente e definir retenção de dados. Agendamento de fontes ainda é manual. |
+| Acessibilidade e privacidade | Completar teste com leitor de tela e revisão jurídica de `docs/privacy/`, páginas provisórias e processos de exclusão. |
+| Identidade e comunicação | Avaliar autenticação corporativa e MFA. Alertas reais, resumos agendados e observabilidade externa continuam fora da operação desta revisão. |
+
+## Continuação da homologação · 27 de novembro de 2026
+
+- `npm run ci:validate` passou novamente com banco PostgreSQL 16.16 vazio, 19 testes E2E e zero vulnerabilidades reportadas pelo npm audit. Busca no GitHub conectado não localizou um repositório do projeto pelo nome. O remoto atual é do protótipo Sites.
+- `npm run db:rehearse-restore` restaurou 14 tabelas, 3 migrations e 25 cursos de teste. A comparação encontrou as mesmas linhas e impressões digitais em cada tabela. Veja [o comando e os limites](../operations/backup-restore.md).
+- A execução local em modo staging passou em sete verificações de aplicação, incluindo cookies seguros e bloqueio de origem incorreta. Veja [o roteiro de homologação](../operations/staging.md).
+- A EV.G continua sem coleta habilitada. Consulte as [evidências de disponibilidade](../connectors/first-real-source.md).
+- A [triagem de privacidade](../privacy/retention-policy.md), o [roteiro de leitores de tela](../operations/accessibility-manual.md) e o [piloto Entra/MFA](../decisions/0005-entra-pilot.md) estão documentados para revisão e execução nos ambientes apropriados.
+
+
+## Importação oficial EV.G por arquivo · 27 de novembro de 2026
+
+- Em navegação pública, o catálogo da EV.G forneceu uma URL de exportação oficial. A consulta única baixou 1.048 registros. A importação usa a migration `202611270004_evg_manual_source` e recebe o arquivo explicitamente por CLI. A rotina web e a coleta remota continuam desabilitadas.
+- Em PostgreSQL 16.16 isolado com `APP_ENV=staging`, a simulação e a importação de um lote de 20 concluíram. O banco confirmou 20 cursos em revisão, 20 originais e nenhuma publicação. O mesmo lote reimportado teve 20 sem alterações. A origem e os comandos estão na [documentação da EV.G](../connectors/first-real-source.md).
+- `npm run staging:check` reproduziu as sete verificações locais do modo staging. `npm run maintenance:retention-preview` executou em modo de leitura e retornou só contagens.
+- O CI local passou com 19 testes E2E, 12 de domínio e zero vulnerabilidades reportadas. A restauração repetida conferiu 14 tabelas com 4 migrations. O teste com o CSV verdadeiro detectou aspas literais em campos não delimitados. Após ajustar o parser, lint, typecheck, os 12 testes de domínio e a importação real em homologação local passaram.
+
+A ativação do coletor remoto depende de autorização e frequência documentadas. A primeira publicação real depende de evidência editorial suficiente e de ambiente remoto de homologação. A revisão com leitores de tela e o piloto corporativo permanecem pendentes.
+
+
+## Revisão editorial completa da EV.G · 27 de novembro de 2026
+
+- A oferta EV.G 664 foi conferida em sua página oficial e ensaiada em homologação local. O sistema bloqueou a aprovação incompleta, preservou a oferta invisível durante a aprovação, expôs somente após publicar e devolveu 404 após arquivar. O histórico manteve cinco eventos. Veja a [evidência e o procedimento editorial](../connectors/first-real-source.md).
+- Rascunhos parciais mantêm os campos pendentes. O painel lista as condições de publicação e identifica a operação da EV.G como importação manual. O administrador pode pausar e reativar a importação por arquivo sem habilitar coleta pela rede.
+- O CI local passou com 3 testes de dados, 12 de domínio, 12 resultados de integração e 20 testes Playwright. O teste de retenção confirmou a triagem por contagens sem alterar registros. A restauração conferiu 14 tabelas, quatro migrations e 26 cursos sintéticos. O lint, typecheck, build e auditoria das dependências passaram.
+- O workflow fixa por SHA as três ações GitHub v4. Foi validada a configuração local. A execução do workflow no GitHub, a infraestrutura remota, a política institucional de dados e os testes manuais com tecnologias assistivas seguem pendentes.
