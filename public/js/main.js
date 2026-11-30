@@ -67,7 +67,7 @@ function render(updateMarkup = true) {
               saved,
               reportsEnabled,
             )
-          : catalog(data, saved, location.search, envelope)
+          : catalog(data, saved, location.search, envelope, true)
         : path === "favoritos"
           ? favorites()
           : path === "design-system"
@@ -256,11 +256,18 @@ async function saveAccountFavorites(command) {
   }
 }
 
+// O HTML do servidor chega antes dos handlers; controles marcados com
+// data-js-only ficam desabilitados até aqui, em vez de ignorar o clique.
+function markReady() {
+  root.dataset.ready = "true";
+  for (const el of root.querySelectorAll("[data-js-only]")) el.disabled = false;
+}
+
 async function load() {
   if (path === "favoritos" && !saved.length) {
     data = [];
     render();
-    root.dataset.ready = "true";
+    markReady();
     return;
   }
   try {
@@ -287,7 +294,7 @@ async function load() {
         !main.querySelector("h1"),
     );
     restoreFavorites();
-    root.dataset.ready = "true";
+    markReady();
   } catch {
     main.innerHTML =
       '<div class="wrap page"><h1>Não foi possível carregar os cursos</h1><p>Confira sua conexão e tente novamente.</p><button class="btn" id="retry">Tentar novamente</button></div>';
@@ -312,5 +319,5 @@ if (
 ) {
   render(false);
   restoreFavorites();
-  root.dataset.ready = "true";
+  markReady();
 } else load();
