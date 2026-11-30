@@ -1,3 +1,11 @@
+// O HTML do servidor chega antes dos handlers de main.js; um clique nesses
+// botões antes disso se perderia em silêncio. Marcados com data-js-only, eles
+// ficam desabilitados até markReady() (main.js) habilitá-los. Só o servidor usa.
+export const gateUntilReady = (html) =>
+  html.replace(
+    /<button(?=[^>]*\sdata-(?:fav|open)=)(?![^>]*data-js-only)/g,
+    "<button disabled data-js-only",
+  );
 export const esc = (v) =>
   String(v ?? "").replace(
     /[&<>"']/g,

@@ -3,6 +3,7 @@ import Script from "next/script";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { shell } from "../../public/js/shell";
+import { gateUntilReady } from "../../public/js/ui";
 import {
   catalogIndependentPages,
   home,
@@ -116,13 +117,15 @@ export default async function Page({ params, searchParams }: Props) {
         data-alerts={String(alertsEnabled)}
         data-reports={String(reportsEnabled)}
         dangerouslySetInnerHTML={{
-          __html: shell(
-            section,
-            [],
-            body,
-            environment,
-            channels.supportEnabled,
-            accountMailMode() !== null,
+          __html: gateUntilReady(
+            shell(
+              section,
+              [],
+              body,
+              environment,
+              channels.supportEnabled,
+              accountMailMode() !== null,
+            ),
           ),
         }}
       />

@@ -232,11 +232,14 @@ test("botão Filtros fica desabilitado até a página hidratar", async ({
   await page.route("**/api/courses/**", slow);
   await page.goto("/cursos/", { waitUntil: "commit" });
   const button = page.getByRole("button", { name: /Filtros/ });
+  const heart = page.locator(".course .fav").first();
   await expect(button).toBeDisabled();
+  await expect(heart).toBeDisabled();
   await expect(page.locator('#app[data-ready="true"]')).toBeAttached({
     timeout: 15000,
   });
   await expect(button).toBeEnabled();
+  await expect(heart).toBeEnabled();
   await button.click();
   await expect(page.locator("#drawer")).toBeVisible();
 });
@@ -254,9 +257,20 @@ test("filtros ficam na página quando o JavaScript está desligado", async ({
     await page.goto("/cursos/");
     await expect(page.locator(".catalog aside .filterform")).toBeVisible();
     await expect(page.locator(".mobilefilters")).toBeHidden();
+    await expect(page.locator(".course .fav").first()).toBeDisabled();
   } finally {
     await context.close();
   }
+});
+test("botão Ver todos os cursos tem alvo de toque de 44 px no celular", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await visit(page, "/");
+  const box = await page
+    .getByRole("link", { name: "Ver todos os cursos" })
+    .boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
 });
 test("cabeçalho tem uma só ação para o catálogo", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
