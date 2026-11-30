@@ -110,9 +110,9 @@ A primeira execução teve 26 de 28 E2E. As duas falhas eram seletores ambíguos
 
 | Item | Situação |
 |---|---|
-| Workflow `validate.yml` no GitHub | Disparado pelo PR #3, resultado ainda não registrado aqui |
-| Node 24 | Não executado |
+| Workflow `validate.yml` no GitHub | Executado nos PRs #3 a #9, todos verdes no GitHub Actions |
+| Node 24 | Coberto pelo CI remoto, que usa Node 24. A execução local desta revalidação foi em Node 22 |
 | Ensaio de restauração | Executado em 30/11 com as nove migrations: 18 tabelas, 25 cursos e uma linha em cada tabela de conta pública, conteúdo idêntico no destino. O RLS foi preservado (4 de 18 na origem e no destino). Veja [o resultado e os limites](../operations/backup-restore.md). |
 | Docker Compose | Não executado |
-| Reconciliação de `_prisma_migrations` | Pendente. As três migrations de 29 e 30/11 foram aplicadas pelo serviço Supabase e precisam de `prisma migrate resolve --applied` antes do próximo `prisma migrate deploy`. Veja o [ADR 0006](../decisions/0006-contas-publicas.md). |
+| Reconciliação de `_prisma_migrations` | Concluída em 30/11 por INSERT das três linhas, validado antes em banco local (`migrate status` de 3 pendentes para "up to date"). Produção tem nove linhas. Veja o [ADR 0006](../decisions/0006-contas-publicas.md). |
 | Entrega real de e-mail e SMS | Depende de SMTP e provedor de SMS configurados no Supabase |
