@@ -106,6 +106,8 @@ test("busca, filtros, favoritos e relato", async ({ page }) => {
   );
   await page.setViewportSize({ width: 375, height: 812 });
   await page.locator("main .btn").click();
+  await page.waitForURL(/\/cursos\/$/);
+  await page.locator('#app[data-ready="true"]').waitFor();
   await page.getByRole("button", { name: /Filtros/ }).click();
   await expect(page.locator("#drawer")).toBeVisible();
   await page
