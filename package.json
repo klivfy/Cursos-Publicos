@@ -18,7 +18,7 @@
     "db:studio": "prisma studio",
     "db:generate": "prisma generate",
     "create-admin": "node --env-file-if-exists=.env --import tsx scripts/create-admin.ts",
-    "test:domain": "node --env-file-if-exists=.env --import tsx --test tests/domain.test.ts tests/duplicates.test.ts tests/evg-catalog.test.ts tests/labels.test.ts",
+    "test:domain": "node --env-file-if-exists=.env --import tsx --test tests/domain.test.ts tests/duplicates.test.ts tests/evg-catalog.test.ts tests/labels.test.ts tests/gate.test.ts",
     "test:integration": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/persistence.test.ts tests/mvp.integration.test.ts tests/public-recovery.integration.test.ts",
     "start": "next start",
     "import:fixtures": "node --env-file-if-exists=.env --import tsx scripts/import.ts",
