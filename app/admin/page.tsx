@@ -1,8 +1,7 @@
 import { requireAdmin } from "../../src/modules/authentication/context";
 import { overview } from "../../src/modules/editorial/queries";
-import { Logout } from "./components";
 export default async function Dashboard() {
-  const { user, csrf } = await requireAdmin();
+  const { user } = await requireAdmin();
   const stats = await overview();
   return (
     <>
@@ -10,7 +9,6 @@ export default async function Dashboard() {
       <p>
         {user.name} · {user.role}
       </p>
-      <Logout csrf={csrf} />
       <div className="cards">
         {[
           [stats.published, "Publicados"],
@@ -26,6 +24,11 @@ export default async function Dashboard() {
           </section>
         ))}
       </div>
+      {user.role === "ADMIN" && (
+        <p>
+          <a href="/admin/privacidade/">Gerenciar privacidade</a>
+        </p>
+      )}
       <h2>Última importação</h2>
       <p>
         {stats.last
