@@ -75,6 +75,30 @@ export async function importSource(
     !permission.allowed
   )
     throw new AppError(403, permission.reason);
+  // Importação confirmada para produção: só grava depois de uma simulação bem
+  // sucedida do mesmo arquivo e lote, pela mesma fonte, nas últimas 24 horas.
+  const meta = (connector.metadata ?? {}) as Record<string, unknown>;
+  if (meta.productionConfirmed === true && !dryRun) {
+    const rehearsal = await db.importRun.findFirst({
+      where: {
+        sourceId: source.id,
+        status: { in: ["SUCCEEDED", "PARTIALLY_SUCCEEDED"] },
+        startedAt: { gte: new Date(Date.now() - 24 * 3600 * 1000) },
+        AND: [
+          { metadata: { path: ["dryRun"], equals: true } },
+          { metadata: { path: ["csvSha256"], equals: String(meta.csvSha256) } },
+          { metadata: { path: ["offset"], equals: Number(meta.offset) } },
+          { metadata: { path: ["limit"], equals: Number(meta.limit) } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!rehearsal)
+      throw new AppError(
+        409,
+        "Em produção, simule antes o mesmo arquivo e lote com --dry-run (válido por 24 horas).",
+      );
+  }
   let runId: string | undefined;
   const started = Date.now();
   try {
@@ -287,7 +311,11 @@ export async function importSource(
             action: dryRun ? "IMPORT_DRY_RUN" : "IMPORT",
             entityType: "ImportRun",
             entityId: run.id,
-            metadata: { sourceId: source.id },
+            metadata: {
+              ...(connector.metadata ?? {}),
+              sourceId: source.id,
+              environment: process.env.APP_ENV || "development",
+            },
           },
         });
         return finished;

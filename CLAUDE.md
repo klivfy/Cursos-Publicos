@@ -27,7 +27,7 @@ Monólito modular. Fronteiras:
 - `app/api/**/route.ts`: Route Handlers finos. Padrão: `requireOrigin` + `jsonBody` + schema Zod + `requireCsrf` (em `src/lib/security.ts`), autorização por `requireApiAdmin` (`src/modules/authentication/context.ts`), erros por `failure` (`src/lib/http.ts`). Toda lógica vai para `src/modules/<domínio>/service.ts`.
 - `src/modules/`: serviços de domínio (editorial, courses, imports, duplicates, alerts, reports, privacy, public-account, authentication, audit). Prisma só é acessado aqui e em `scripts/`, via `src/lib/database.ts`.
 - `app/[[...path]]/page.tsx`: rota pega-tudo das páginas públicas. Renderiza HTML com os renderizadores legados de `public/js/*.js` (herança do protótipo estático), que recebem DTOs já escapados e não consultam o banco. Páginas `app/admin/**` e `app/conta/**` são React.
-- `src/connectors/`: importação. `fixtures/` para demonstração, `real/evg-catalog.ts` para o CSV oficial da EV.G via CLI (`npm run import:source -- --source=… [--dry-run]`). Coleta remota desabilitada.
+- `src/connectors/`: importação. `fixtures/` para demonstração, `real/evg-catalog.ts` para o CSV oficial da EV.G via CLI (`npm run import:source -- --source=… [--dry-run]`). Coleta remota desabilitada. Em produção, a importação por arquivo exige `--confirm-production-import` e uma simulação prévia do mesmo arquivo e lote nas últimas 24 horas (ADR 0004, emenda de 30/11).
 - `middleware.ts`: CSP com nonce, cabeçalhos de segurança, `noindex` fora de produção e em `/admin`, e refresh da sessão Supabase quando as variáveis `NEXT_PUBLIC_SUPABASE_*` existem.
 
 ### Modelo editorial

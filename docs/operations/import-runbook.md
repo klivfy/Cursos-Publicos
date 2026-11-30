@@ -7,4 +7,4 @@
 6. Revisar cursos em /admin/cursos; aprovar e publicar separadamente.
 7. Conferir catálogo e histórico.
 
-A periodicidade é uma sugestão persistida. Ainda não há agendador automático; executar manualmente ou preparar agendamento após homologação. Não habilitar a fonte EV.G sem completar first-real-source.md.
+A periodicidade é uma sugestão persistida. Ainda não há agendador automático; executar manualmente ou preparar agendamento após homologação. A fonte EV.G não é importada pelo painel: use a linha de comando conforme first-real-source.md. Em produção, a importação exige `--confirm-production-import` e uma simulação prévia do mesmo arquivo e lote nas últimas 24 horas.

@@ -89,6 +89,7 @@ export class EvgCatalogFile implements CourseSourceConnector {
       limit: number;
       openRows: number;
       excludedRows: number;
+      productionConfirmed: boolean;
     },
   ) {}
 
@@ -97,6 +98,7 @@ export class EvgCatalogFile implements CourseSourceConnector {
     exportedOn: string,
     offset: number,
     limit: number,
+    options: { productionConfirmed?: boolean } = {},
   ) {
     z.iso.date().parse(exportedOn);
     z.number().int().min(0).max(3999).parse(offset);
@@ -134,24 +136,31 @@ export class EvgCatalogFile implements CourseSourceConnector {
         limit,
         openRows: eligible.length,
         excludedRows: rows.length - eligible.length,
+        productionConfirmed: options.productionConfirmed === true,
       });
     } finally {
       await file.close();
     }
   }
 
+  // Em produção a importação por arquivo exige confirmação explícita do
+  // operador (--confirm-production-import) e, no serviço, uma simulação prévia
+  // do mesmo arquivo e lote. A coleta pela rede continua proibida.
   async canRun({ source }: ConnectorContext) {
+    const environment = process.env.APP_ENV || "development";
+    const rightSource =
+      source.key === this.sourceKey &&
+      source.type === "MANUAL" &&
+      source.baseUrl === evgExportUrl &&
+      !!source.institutionId;
+    const environmentAllowed =
+      ["development", "test", "staging"].includes(environment) ||
+      (environment === "production" && this.metadata.productionConfirmed);
     return {
-      allowed:
-        source.key === this.sourceKey &&
-        source.type === "MANUAL" &&
-        source.baseUrl === evgExportUrl &&
-        !!source.institutionId &&
-        ["development", "test", "staging"].includes(
-          process.env.APP_ENV || "development",
-        ),
-      reason:
-        "A importação da EV.G exige o arquivo local, a fonte correta e ambiente não produtivo.",
+      allowed: rightSource && environmentAllowed,
+      reason: !rightSource
+        ? "A importação da EV.G exige o arquivo local e a fonte evg-catalog-file."
+        : "Em produção, a importação da EV.G exige --confirm-production-import.",
     };
   }
 
