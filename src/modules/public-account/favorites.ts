@@ -41,7 +41,13 @@ export async function changeFavorites(
         accountId,
         tokenHash: digest(sessionToken),
         expiresAt: { gt: new Date() },
-        account: { disabledAt: null, emailVerifiedAt: { not: null } },
+        account: {
+          disabledAt: null,
+          OR: [
+            { emailVerifiedAt: { not: null } },
+            { phoneVerifiedAt: { not: null } },
+          ],
+        },
       },
       select: { tokenHash: true },
     });

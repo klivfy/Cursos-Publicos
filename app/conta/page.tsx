@@ -15,7 +15,7 @@ export default async function Conta() {
   return (
     <main className="wrap page">
       <h1>Minha conta</h1>
-      <p>{account.name || account.email}</p>
+      <p>{account.name || account.email || account.phone}</p>
       <AccountForm action="/api/conta/logout/" redirect="/conta/login/">
         <input type="hidden" name="csrf" value={csrf(value)} />
         <button className="outline">Sair</button>

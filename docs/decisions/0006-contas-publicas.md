@@ -25,10 +25,18 @@ PublicAccountToken admite um desafio por conta e finalidade. O navegador recebe 
 
 ## Dados e privacidade
 
-O cadastro requer o e-mail. O nome de exibição é opcional. O banco guarda o hash da senha, as datas de criação, confirmação e desativação, além dos registros temporários de sessão e desafios. A criação da conta não inscreve o titular em alertas. A futura importação dos favoritos locais deve permitir ao titular decidir se deseja associá-los à conta, inclusive em dispositivos compartilhados.
+O cadastro aceita e-mail ou telefone confirmado pelo Supabase. O e-mail e o telefone são opcionais individualmente, mas a conta precisa ter pelo menos um identificador verificado. O nome de exibição é opcional. O banco guarda o vínculo com o ID Supabase, as datas de verificação e os registros temporários da sessão pública. Contas antigas com senha e confirmação por e-mail continuam válidas. A criação da conta não inscreve o titular em alertas. A futura importação dos favoritos locais deve permitir ao titular decidir se deseja associá-los à conta, inclusive em dispositivos compartilhados.
 
 A exclusão de uma conta remove por chave estrangeira suas sessões e desafios. Tratar separadamente cópias de segurança, mensagens já entregues e inscrições em alertas. Manter credenciais, tokens e endereços fora dos logs técnicos. Antes da abertura ao público, atualizar o aviso de privacidade e o inventário com finalidade, canal de atendimento, fornecedor de e-mail e prazos aprovados. Para operação, prever limpeza periódica de sessões e desafios expirados e definir o prazo de descarte das contas pendentes. A data de expiração deve ser verificada no acesso mesmo quando a limpeza estiver atrasada.
 
 ## Entrega e ativação
 
 Aplicar primeiro a migration aditiva, com as rotas de conta ainda desativadas. Em homologação, demonstrar que o catálogo anônimo e a autenticação editorial funcionam com o novo esquema e que uma sessão pública nunca abre o painel. Para reverter uma futura ativação, desabilitar as rotas públicas e preservar os registros para análise. O modelo e as restrições adicionais de banco estão no [schema Prisma](../../prisma/schema.prisma) e na [migration](../../prisma/migrations/202611290001_public_accounts/migration.sql).
+
+## Supabase Auth por e-mail e telefone
+
+O login aceita link de acesso por e-mail ou código de uso único por SMS. O callback `/auth/callback` valida o código PKCE no servidor. A rota de sincronização consulta `auth.getUser()` e somente associa à conta e-mail ou telefone que o Supabase informa como confirmado; depois emite a sessão pública usada pelas rotas de favoritos. O logout encerra as duas sessões. As tabelas de conta permanecem privadas, com RLS e acesso à Data API revogado.
+
+Para habilitar o envio no projeto, configurar no painel Supabase **Authentication → URL Configuration** o Site URL `https://cp.toolsfy.com.br` e incluir `https://cp.toolsfy.com.br/auth/callback` em Redirect URLs. Em **Authentication → Providers → Email**, habilitar o link de acesso e configurar SMTP transacional. Em **Phone**, habilitar SMS OTP e selecionar/configurar um provedor de SMS. As credenciais do provedor permanecem nos campos secretos do Supabase; não devem ser copiadas para o repositório ou para variáveis `NEXT_PUBLIC_*`. O redirecionamento de previews deve ser incluído com o domínio exato do preview homologado.
+
+O esquema de conta e telefone já está aplicado ao banco Toolsfy-CP. A aplicação das migrações foi registrada pelo serviço Supabase; o histórico `_prisma_migrations` ainda precisa ser sincronizado pelo fluxo oficial `prisma migrate resolve --applied` para as três migrations pendentes antes do próximo `prisma migrate deploy`. Essa reconciliação deve usar uma conexão Prisma/Vercel autenticada, não inserção manual no histórico.

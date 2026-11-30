@@ -287,12 +287,13 @@ export async function session(value?: string) {
     !found ||
     found.expiresAt <= new Date() ||
     found.account.disabledAt ||
-    !found.account.emailVerifiedAt
+    (!found.account.emailVerifiedAt && !found.account.phoneVerifiedAt)
   )
     return null;
   return {
     id: found.account.id,
     name: found.account.displayName,
     email: found.account.email,
+    phone: found.account.phone,
   };
 }

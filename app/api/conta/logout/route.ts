@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { database } from "../../../../src/lib/database";
 import { failure } from "../../../../src/lib/http";
+import { createClient } from "../../../../src/lib/supabase/server";
 import {
   digest,
   jsonBody,
@@ -26,6 +27,11 @@ export async function POST(request: Request) {
       await database().publicAccountSession.deleteMany({
         where: { tokenHash: digest(value) },
       });
+    }
+    try {
+      await (await createClient()).auth.signOut();
+    } catch {
+      // A saída da sessão própria continua mesmo se o provedor estiver indisponível.
     }
     const response = NextResponse.json({ message: "Sessão encerrada." });
     response.cookies.set(publicCookie, "", {

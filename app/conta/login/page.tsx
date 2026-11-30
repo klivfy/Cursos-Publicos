@@ -1,9 +1,13 @@
 import { AccountForm } from "../form";
+import { SupabaseLogin } from "../supabase-login";
 export const dynamic = "force-dynamic";
 export default function Login() {
   return (
     <main className="wrap page">
       <h1>Entrar</h1>
+      <SupabaseLogin />
+      <hr />
+      <h2>Entrar com senha</h2>
       <AccountForm action="/api/conta/login/" redirect="/conta/">
         <label>
           E-mail

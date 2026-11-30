@@ -329,10 +329,13 @@ enum AccountTokenPurpose {
 
 model PublicAccount {
   id              String               @id @default(cuid())
-  email           String               @unique @db.VarChar(254)
+  email           String?              @unique @db.VarChar(254)
+  phone           String?              @unique @db.VarChar(16)
+  supabaseUserId   String?              @unique
   displayName     String?              @db.VarChar(100)
   passwordHash    String?
   emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
   disabledAt      DateTime?
   createdAt       DateTime             @default(now())
   favorites       PublicAccountFavorite[]
