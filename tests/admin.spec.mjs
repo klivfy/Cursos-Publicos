@@ -66,7 +66,9 @@ test("administrador atende pedido de exclusão de alerta pelo painel", async ({
   const search = page.getByRole("button", { name: "Localizar alerta" });
   await address.fill(email);
   await search.click();
-  await expect(page.getByRole("status")).toContainText("Alerta localizado");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Alerta localizado" }),
+  ).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole("button", { name: "Alterar endereço" }).click();
   await expect(address).toBeEditable();
@@ -75,12 +77,14 @@ test("administrador atende pedido de exclusão de alerta pelo painel", async ({
     .getByRole("checkbox", { name: /Verifiquei a titularidade/ })
     .check();
   await page.getByRole("button", { name: "Excluir alerta" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "Alerta excluído do banco ativo",
-  );
+  await expect(
+    page.getByRole("status").filter({ hasText: "Alerta excluído do banco ativo" }),
+  ).toBeVisible();
   await address.fill(email);
   await search.click();
-  await expect(page.getByRole("status")).toContainText("Nenhum alerta");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Nenhum alerta" }),
+  ).toBeVisible();
 });
 
 test("sessão anônima e editor não acessam dados de privacidade", async ({

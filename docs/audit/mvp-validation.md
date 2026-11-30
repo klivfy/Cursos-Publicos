@@ -2,6 +2,8 @@
 
 O projeto saiu da exportação estática para Next.js com banco persistente. As rotas públicas, componentes, fontes, ilustrações, tokens e capturas anteriores foram preservados. Os indicadores da página inicial agora refletem os cursos publicados no banco.
 
+A validação mais recente, com contas públicas, Supabase Auth e privacidade, está em [Revalidação local · 30 de novembro de 2026](#revalidação-local--30-de-novembro-de-2026). As tabelas e contagens das seções de 27 de novembro são registro histórico.
+
 A auditoria de partida está em [baseline.md](baseline.md). O desenvolvimento foi mantido na branch local `feature/mvp-editorial`. A versão hospedada do protótipo continua separada do MVP.
 
 | Verificação | Resultado | Evidência |
@@ -75,3 +77,42 @@ A ativação do coletor remoto depende de autorização e frequência documentad
 - Rascunhos parciais mantêm os campos pendentes. O painel lista as condições de publicação e identifica a operação da EV.G como importação manual. O administrador pode pausar e reativar a importação por arquivo sem habilitar coleta pela rede.
 - O CI local passou com 3 testes de dados, 12 de domínio, 12 resultados de integração e 20 testes Playwright. O teste de retenção confirmou a triagem por contagens sem alterar registros. A restauração conferiu 14 tabelas, quatro migrations e 26 cursos sintéticos. O lint, typecheck, build e auditoria das dependências passaram.
 - O workflow fixa por SHA as três ações GitHub v4. Foi validada a configuração local. A execução do workflow no GitHub, a infraestrutura remota, a política institucional de dados e os testes manuais com tecnologias assistivas seguem pendentes.
+
+
+## Revalidação local · 30 de novembro de 2026
+
+Cobre o estado após os lotes de contas públicas, Supabase Auth, administração de contas e pedidos de privacidade (commit `ea9aa3d` mais a correção de seletores de teste do PR [#3](https://github.com/klivfy/Cursos-Publicos/pull/3)).
+
+| Verificação | Resultado | Evidência |
+|---|---|---|
+| Instalação | Passou | `npm ci`, 234 pacotes |
+| Dependências | Passou | `npm audit --audit-level=high`, 0 vulnerabilidades |
+| Busca de segredos | Passou | `npm run security:scan` |
+| Migrations | Passaram | Nove migrations em PostgreSQL 16 vazio e descartável |
+| Lint e typecheck | Passaram | `npm run lint`, `npm run typecheck` |
+| Dados | Passaram | 4 de 4 |
+| Domínio | Passaram | 12 de 12 |
+| Integração | Passaram | 15 de 15 |
+| Build | Passou | `npm run build` com `APP_ENV=test` |
+| E2E | Passaram | 28 de 28 em Chromium |
+| `ci:validate` | Passou | Saída 0 |
+
+Ambiente: Node 22.23.5 e npm 10.9.9, enquanto o projeto exige Node 24 (`engines`). A execução não substitui uma validação em Node 24. O PostgreSQL local foi usado no lugar do Docker Compose, com um banco `_test` descartável.
+
+### Correção encontrada
+
+A primeira execução teve 26 de 28 E2E. As duas falhas eram seletores ambíguos no modo estrito do Playwright, sem defeito de produto:
+
+- `/conta/login/` ganhou o formulário Supabase, com campos "E-mail" homônimos. O login do teste passou a escopar o formulário que contém o campo "Senha".
+- O layout administrativo e o formulário de privacidade renderizam, cada um, um elemento `role="status"`. As asserções passaram a filtrar o status por texto. O estado "Processando…" termina, e o fluxo completo de localizar e excluir um alerta passa.
+
+### Não executado nesta revalidação
+
+| Item | Situação |
+|---|---|
+| Workflow `validate.yml` no GitHub | Disparado pelo PR #3, resultado ainda não registrado aqui |
+| Node 24 | Não executado |
+| Ensaio de restauração | Não repetido. O último, de 27/11, cobre 14 tabelas e 3 a 4 migrations. Repetir com `npm run db:rehearse-restore` para as nove. |
+| Docker Compose | Não executado |
+| Reconciliação de `_prisma_migrations` | Pendente. As três migrations de 29 e 30/11 foram aplicadas pelo serviço Supabase e precisam de `prisma migrate resolve --applied` antes do próximo `prisma migrate deploy`. Veja o [ADR 0006](../decisions/0006-contas-publicas.md). |
+| Entrega real de e-mail e SMS | Depende de SMTP e provedor de SMS configurados no Supabase |

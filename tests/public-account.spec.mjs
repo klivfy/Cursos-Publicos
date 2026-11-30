@@ -30,9 +30,12 @@ async function checkPage(page, title) {
 
 async function enter(page, email, password) {
   await page.goto("/conta/login/");
-  await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Senha", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Entrar" }).press("Enter");
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByLabel("Senha", { exact: true }) });
+  await form.getByLabel("E-mail").fill(email);
+  await form.getByLabel("Senha", { exact: true }).fill(password);
+  await form.getByRole("button", { name: "Entrar" }).press("Enter");
   await expect(page).toHaveURL(/\/conta\/$/);
 }
 
