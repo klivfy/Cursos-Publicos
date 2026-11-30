@@ -127,11 +127,13 @@ button:disabled {
   opacity: 0.55;
   cursor: default;
 }
-a:hover {
-  text-decoration: underline;
-}
-button:hover:not(:disabled) {
-  filter: brightness(0.95);
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    text-decoration: underline;
+  }
+  button:hover:not(:disabled) {
+    filter: brightness(0.95);
+  }
 }
 :focus-visible {
   outline: 3px solid var(--color-focus);
@@ -181,6 +183,7 @@ h1,
 h2,
 h3 {
   line-height: 1.13;
+  text-wrap: balance;
   letter-spacing: -0.04em;
   margin: 0 0 0.45em;
 }
@@ -197,6 +200,7 @@ h3 {
 p {
   color: var(--color-text-secondary);
   margin: 0 0 1em;
+  text-wrap: pretty;
 }
 em {
   font-style: normal;
@@ -239,9 +243,11 @@ button:active:not(:disabled),
   color: var(--color-on-action);
   border: 1px solid var(--color-action-primary);
 }
-.btn:hover {
-  background: var(--color-action-hover);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: var(--color-action-hover);
+    text-decoration: none;
+  }
 }
 .outline,
 .chip {
@@ -249,10 +255,12 @@ button:active:not(:disabled),
   color: var(--color-link);
   background: var(--color-surface);
 }
-.outline:hover,
-.chip:hover {
-  background: var(--color-subtle);
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .outline:hover,
+  .chip:hover {
+    background: var(--color-subtle);
+    text-decoration: none;
+  }
 }
 .brand {
   display: inline-flex;
@@ -265,8 +273,10 @@ button:active:not(:disabled),
   color: var(--color-brand);
   white-space: nowrap;
 }
-.brand:hover {
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover {
+    text-decoration: none;
+  }
 }
 header {
   background: var(--color-field);
@@ -306,9 +316,13 @@ header {
   font-weight: 550;
   text-decoration: none;
 }
-.desktopnav [aria-current],
-.desktopnav a:hover {
+.desktopnav [aria-current] {
   text-decoration: underline;
+}
+@media (hover: hover) and (pointer: fine) {
+  .desktopnav a:hover {
+    text-decoration: underline;
+  }
 }
 .favlink {
   padding: 0;
@@ -537,8 +551,10 @@ header {
   color: inherit;
   text-decoration: none;
 }
-.cardbody h3 a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .cardbody h3 a:hover {
+    text-decoration: underline;
+  }
 }
 .status {
   display: inline-flex;
@@ -605,8 +621,8 @@ header {
   margin: var(--spacing-5) 0;
 }
 .steps article {
-  border-left: 2px solid var(--color-border);
-  padding-left: 18px;
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--spacing-4);
 }
 .steps svg {
   color: var(--color-action-primary);
@@ -943,8 +959,9 @@ dialog::backdrop {
 }
 blockquote {
   margin-inline: 0;
-  border-left: 3px solid var(--color-border);
-  padding-left: var(--spacing-3);
+  background: var(--color-subtle);
+  border-radius: var(--radius-sm);
+  padding: var(--spacing-3);
 }
 fieldset {
   min-width: 0;
@@ -1144,7 +1161,11 @@ fieldset {
     gap: var(--spacing-2);
   }
   .sectionhead > .outline {
-    font-size: var(--text-2xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    font-size: var(--text-xs);
     padding: 6px var(--spacing-2);
     text-align: center;
     max-width: 110px;
@@ -1384,7 +1405,7 @@ fieldset {
 .kpi dd{margin: 0;font-size: var(--text-3xl);font-weight:700;line-height:1.1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .kpi dt a{color:inherit;text-decoration:none}
 .kpi dt a::after{content:"";position:absolute;inset:0}
-.kpi dt a:hover{text-decoration:underline}
+@media (hover:hover) and (pointer:fine){.kpi dt a:hover{text-decoration:underline}}
 .kpi:has(a:focus-visible){outline:3px solid var(--color-focus);outline-offset:3px}
 .kpi dt a:focus-visible{outline:none}
 .admin-header nav a[aria-current="page"]{font-weight:700;text-decoration-thickness:3px;text-underline-offset:6px}
