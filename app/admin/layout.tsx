@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { currentAdmin } from "../../src/modules/authentication/context";
 import { Logout } from "./components";
+import { AdminNav } from "./nav";
 export const metadata = {
   title: "Administração | Curso Público",
   robots: { index: false, follow: false },
@@ -19,14 +20,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           </a>
           {context ? (
             <>
-              <nav className="controls" aria-label="Administração">
-                <a href="/admin/">Painel</a>
-                <a href="/admin/cursos/">Cursos</a>
-                <a href="/admin/fontes/">Fontes</a>
-                <a href="/admin/duplicatas/">Duplicatas</a>
-                <a href="/admin/relatos/">Relatos</a>
-                <a href="/admin/usuarios/">Usuários</a>
-              </nav>
+              <AdminNav />
               <Logout csrf={context.csrf} />
             </>
           ) : (

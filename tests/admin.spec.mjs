@@ -43,6 +43,31 @@ test("autorização HTTP, sessão e proteção de formulários", async ({
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page).toHaveURL(/admin\/login/);
 });
+test("painel mostra papel em português, página atual e indicadores navegáveis", async ({
+  page,
+}) => {
+  await login(page);
+  const main = page.locator("main");
+  await expect(main.locator("p").first()).toHaveText(/ · Administrador$/);
+  await expect(main).not.toContainText(
+    /SUCCEEDED|PARTIALLY_SUCCEEDED|RUNNING|\d{4}-\d{2}-\d{2}T/,
+  );
+  const nav = page.getByRole("navigation", { name: "Administração" });
+  await expect(nav.getByRole("link", { name: "Painel" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: /^Em revisão: \d+$/ }).click();
+  await expect(page).toHaveURL(/\/admin\/cursos\/\?status=IN_REVIEW$/);
+  await expect(nav.getByRole("link", { name: "Cursos" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(nav.getByRole("link", { name: "Painel" })).not.toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+});
 test("administrador atende pedido de exclusão de alerta pelo painel", async ({
   page,
   request,

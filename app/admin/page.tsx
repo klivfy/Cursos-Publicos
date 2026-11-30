@@ -1,29 +1,46 @@
 import { requireAdmin } from "../../src/modules/authentication/context";
 import { overview } from "../../src/modules/editorial/queries";
+import {
+  formatDateTime,
+  importStatusLabels,
+  label,
+  roleLabels,
+} from "../../src/modules/editorial/labels";
 export default async function Dashboard() {
   const { user } = await requireAdmin();
   const stats = await overview();
+  // "Publicados" conta cursos com publicação vigente, inclusive os que voltaram
+  // para revisão; nenhum filtro da lista reproduz esse número, então sem link.
+  const indicators: [number, string, string | null][] = [
+    [stats.published, "Publicados", null],
+    [stats.review, "Em revisão", "/admin/cursos/?status=IN_REVIEW"],
+    [stats.outdated, "Desatualizados", "/admin/cursos/?status=OUTDATED"],
+    [stats.failed, "Fontes com falha", "/admin/fontes/"],
+    [stats.reports, "Relatos novos", "/admin/relatos/"],
+    [stats.duplicates, "Possíveis duplicatas", "/admin/duplicatas/"],
+  ];
   return (
     <>
       <h1>Painel editorial</h1>
       <p>
-        {user.name} · {user.role}
+        {user.name} · {label(roleLabels, user.role)}
       </p>
-      <div className="cards">
-        {[
-          [stats.published, "Publicados"],
-          [stats.review, "Em revisão"],
-          [stats.outdated, "Desatualizados"],
-          [stats.failed, "Fontes com falha"],
-          [stats.reports, "Relatos novos"],
-          [stats.duplicates, "Possíveis duplicatas"],
-        ].map(([value, label]) => (
-          <section className="panel" key={label}>
-            <h2>{label}</h2>
-            <strong>{value}</strong>
-          </section>
+      <dl className="kpis">
+        {indicators.map(([value, name, href]) => (
+          <div className="kpi" key={name}>
+            <dt>
+              {href ? (
+                <a href={href} aria-label={`${name}: ${value}`}>
+                  {name}
+                </a>
+              ) : (
+                name
+              )}
+            </dt>
+            <dd>{value}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
       {user.role === "ADMIN" && (
         <p>
           <a href="/admin/privacidade/">Gerenciar privacidade</a>
@@ -32,7 +49,7 @@ export default async function Dashboard() {
       <h2>Última importação</h2>
       <p>
         {stats.last
-          ? stats.last.status + " · " + stats.last.startedAt.toISOString()
+          ? `${label(importStatusLabels, stats.last.status)} em ${formatDateTime(stats.last.startedAt)}`
           : "Nenhuma importação registrada."}
       </p>
       <a className="btn" href="/admin/cursos/?status=IN_REVIEW">
