@@ -987,6 +987,15 @@ fieldset {
   .mobilefilters {
     display: inline-flex;
   }
+  @media (scripting: none) {
+    .catalog aside {
+      display: block;
+      margin-bottom: var(--spacing-4);
+    }
+    .mobilefilters {
+      display: none;
+    }
+  }
   .activechips {
     margin-top: 10px;
   }
@@ -1353,3 +1362,4 @@ fieldset {
 .kpi:has(a:focus-visible){outline:3px solid var(--color-focus);outline-offset:3px}
 .kpi dt a:focus-visible{outline:none}
 .admin-header nav a[aria-current="page"]{font-weight:700;text-decoration-thickness:3px;text-underline-offset:6px}
+.maincta[aria-current="page"]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}

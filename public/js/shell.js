@@ -13,14 +13,18 @@ export function shell(
     ["como-funciona", "Como funciona"],
     ["para-instituicoes", "Para instituições"],
   ];
-  const links = navs
-    .map(
-      ([p, l]) =>
-        `<a href="/${p}/" ${path === p ? 'aria-current="page"' : ""}>${l}</a>`,
-    )
-    .join("");
+  const toLinks = (items) =>
+    items
+      .map(
+        ([p, l]) =>
+          `<a href="/${p}/" ${path === p ? 'aria-current="page"' : ""}>${l}</a>`,
+      )
+      .join("");
+  const links = toLinks(navs);
+  // No cabeçalho, o botão de destaque já leva ao catálogo.
+  const headerLinks = toLinks(navs.filter(([p]) => p !== "cursos"));
   const count = () => `<span class="count">${saved.length}</span>`;
-  return `<a class="skip" href="#conteudo">Pular para o conteúdo</a><header><div class="wrap top">${brand}<nav class="desktopnav" aria-label="Principal">${links}</nav><div class="topactions"><a class="favlink" aria-label="Favoritos" href="/favoritos/">${icon("heart")}<span>Favoritos</span>${count()}</a><a class="btn maincta" href="/cursos/">Encontrar cursos</a><button class="menub" aria-label="Abrir menu" data-open="menu">${icon("menu")}</button></div></div></header><dialog id="menu" aria-label="Menu principal"><button data-close class="close" aria-label="Fechar menu">${icon("close")}</button><h2>Menu</h2><nav>${links}<a href="/favoritos/">Favoritos</a><a href="/alertas/">Alertas</a>${accountsEnabled ? '<a href="/conta/">Minha conta</a>' : ""}</nav></dialog>${environment === "staging" ? '<p class="wrap demo-note">Ambiente de homologação</p>' : ""}<main tabindex="-1" id="conteudo">${body}</main>
+  return `<a class="skip" href="#conteudo">Pular para o conteúdo</a><header><div class="wrap top">${brand}<nav class="desktopnav" aria-label="Principal">${headerLinks}</nav><div class="topactions"><a class="favlink" aria-label="Favoritos" href="/favoritos/">${icon("heart")}<span>Favoritos</span>${count()}</a><a class="btn maincta" href="/cursos/" ${path === "cursos" ? 'aria-current="page"' : ""}>Encontrar cursos</a><button class="menub" aria-label="Abrir menu" data-open="menu">${icon("menu")}</button></div></div></header><dialog id="menu" aria-label="Menu principal"><button data-close class="close" aria-label="Fechar menu">${icon("close")}</button><h2>Menu</h2><nav>${links}<a href="/favoritos/">Favoritos</a><a href="/alertas/">Alertas</a>${accountsEnabled ? '<a href="/conta/">Minha conta</a>' : ""}</nav></dialog>${environment === "staging" ? '<p class="wrap demo-note">Ambiente de homologação</p>' : ""}<main tabindex="-1" id="conteudo">${body}</main>
   <footer class="sitefoot"><div class="wrap">
     <div class="footgrid">
       <div>${brand}<p>Um projeto da ${klivfy.name} para encontrar cursos gratuitos de instituições públicas. As inscrições são feitas no portal oficial de cada instituição.</p><p><strong>${klivfy.legalName}</strong><br>CNPJ ${klivfy.cnpj}</p></div>

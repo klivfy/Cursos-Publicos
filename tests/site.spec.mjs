@@ -220,6 +220,53 @@ test("contraste forçado, movimento reduzido e teclado", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
 });
+test("botão Filtros fica desabilitado até a página hidratar", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const slow = async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  };
+  await page.route("**/js/main.js", slow);
+  await page.route("**/api/courses/**", slow);
+  await page.goto("/cursos/", { waitUntil: "commit" });
+  const button = page.getByRole("button", { name: /Filtros/ });
+  await expect(button).toBeDisabled();
+  await expect(page.locator('#app[data-ready="true"]')).toBeAttached({
+    timeout: 15000,
+  });
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(page.locator("#drawer")).toBeVisible();
+});
+test("filtros ficam na página quando o JavaScript está desligado", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 812 },
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto("/cursos/");
+    await expect(page.locator(".catalog aside .filterform")).toBeVisible();
+    await expect(page.locator(".mobilefilters")).toBeHidden();
+  } finally {
+    await context.close();
+  }
+});
+test("cabeçalho tem uma só ação para o catálogo", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visit(page, "/cursos/");
+  const link = page
+    .locator("header")
+    .getByRole("link", { name: "Encontrar cursos" });
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveAttribute("aria-current", "page");
+});
 test("erro de carregamento e nova tentativa", async ({ page }) => {
   await page.route("**/api/courses/**", (r) =>
     r.fulfill({ status: 503, body: "Indisponível" }),
