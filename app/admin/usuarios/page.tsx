@@ -15,9 +15,9 @@ export default async function Users() {
     <>
       <h1>Usuários administrativos</h1>
       <p>
-        Novos usuários são criados pelo comando seguro create-admin. Senhas não
-        são exibidas neste painel.
+        Cadastre acessos para a equipe e gerencie os papéis e o estado das contas.
       </p>
+      <p><a className="btn" href="/admin/usuarios/novo/">Cadastrar usuário</a></p>
       {users.map((u) => (
         <section key={u.id} className="panel spaced">
           <h2>{u.name}</h2>

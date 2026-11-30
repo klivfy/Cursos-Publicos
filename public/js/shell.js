@@ -25,7 +25,7 @@ export function shell(
     <div class="footgrid">
       <div>${brand}<p>Um projeto da ${klivfy.name} para encontrar cursos gratuitos de instituições públicas. As inscrições são feitas no portal oficial de cada instituição.</p><p><strong>${klivfy.legalName}</strong><br>CNPJ ${klivfy.cnpj}</p></div>
       <nav aria-label="Rodapé">${accountsEnabled ? '<a href="/conta/">Minha conta</a>' : ""}${links}<a href="/alertas/">Alertas</a></nav>
-      <nav aria-label="Transparência"><a href="/termos/">Termos de Uso</a><a href="/privacidade/">Privacidade</a><a href="/acessibilidade/">Acessibilidade</a><a href="${klivfy.aboutUrl}">Sobre a Klivfy</a>${supportEnabled ? supportLink : ""}<a href="/design-system/">Design system</a></nav>
+      <nav aria-label="Transparência"><a href="/termos/">Termos de Uso</a><a href="/privacidade/">Privacidade</a><a href="/acessibilidade/">Acessibilidade</a><a href="${klivfy.aboutUrl}">Sobre a Klivfy</a>${supportEnabled ? supportLink : ""}<a href="/design-system/">Design system</a><a href="/admin/login/">Acesso administrativo</a></nav>
     </div>
     <p class="fine">${environment === "production" ? "Confirme prazos, vagas e requisitos na fonte oficial da instituição." : demo}</p>
   </div></footer><div id="toast" role="status" aria-live="polite"></div>`;

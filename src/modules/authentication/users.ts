@@ -1,6 +1,54 @@
 import { z } from "zod";
+import { hash } from "@node-rs/argon2";
 import { database } from "../../lib/database";
-import { AppError } from "../../lib/security";
+import { AppError, rateLimit } from "../../lib/security";
+
+export async function createUser(actorId: string, input: unknown) {
+  const data = z
+    .object({
+      name: z.string().trim().min(2).max(120),
+      email: z.email().max(254).transform((value) => value.toLowerCase()),
+      password: z.string().min(14).max(128),
+      role: z.enum(["OPERATOR", "EDITOR", "ADMIN"]),
+    })
+    .strict()
+    .parse(input);
+  const db = database();
+  const actor = await db.administrativeUser.findUnique({ where: { id: actorId } });
+  if (!actor?.active || actor.role !== "ADMIN")
+    throw new AppError(403, "Somente administradores podem criar usuários.");
+  await rateLimit("admin-user-create", actorId, 10);
+  if (await db.administrativeUser.findUnique({ where: { email: data.email } }))
+    throw new AppError(409, "Já existe um usuário com este e-mail.");
+  const passwordHash = await hash(data.password, {
+    algorithm: 2,
+    memoryCost: 19456,
+    timeCost: 2,
+    parallelism: 1,
+  });
+  return db.$transaction(async (tx) => {
+    const created = await tx.administrativeUser.create({
+      data: {
+        name: data.name,
+        email: data.email,
+        passwordHash,
+        role: data.role,
+      },
+      select: { id: true, name: true, email: true, role: true, active: true },
+    });
+    await tx.auditEvent.create({
+      data: {
+        actorUserId: actorId,
+        action: "USER_CREATED",
+        entityType: "AdministrativeUser",
+        entityId: created.id,
+        metadata: { email: created.email, role: created.role },
+      },
+    });
+    return { message: "Usuário administrativo criado.", user: created };
+  });
+}
+
 export async function updateUser(actorId: string, input: unknown) {
   const data = z
     .object({
