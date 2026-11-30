@@ -112,7 +112,7 @@ A primeira execução teve 26 de 28 E2E. As duas falhas eram seletores ambíguos
 |---|---|
 | Workflow `validate.yml` no GitHub | Disparado pelo PR #3, resultado ainda não registrado aqui |
 | Node 24 | Não executado |
-| Ensaio de restauração | Não repetido. O último, de 27/11, cobre 14 tabelas e 3 a 4 migrations. Repetir com `npm run db:rehearse-restore` para as nove. |
+| Ensaio de restauração | Executado em 30/11 com as nove migrations: 18 tabelas, 25 cursos e uma linha em cada tabela de conta pública, conteúdo idêntico no destino. O RLS foi preservado (4 de 18 na origem e no destino). Veja [o resultado e os limites](../operations/backup-restore.md). |
 | Docker Compose | Não executado |
 | Reconciliação de `_prisma_migrations` | Pendente. As três migrations de 29 e 30/11 foram aplicadas pelo serviço Supabase e precisam de `prisma migrate resolve --applied` antes do próximo `prisma migrate deploy`. Veja o [ADR 0006](../decisions/0006-contas-publicas.md). |
 | Entrega real de e-mail e SMS | Depende de SMTP e provedor de SMS configurados no Supabase |

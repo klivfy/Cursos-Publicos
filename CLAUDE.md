@@ -41,7 +41,7 @@ Duas identidades independentes, mesmo que com o mesmo e-mail:
 Tokens e sessões são guardados só como SHA-256. Detalhes em `docs/decisions/0002-authentication.md` e `docs/decisions/0006-contas-publicas.md`.
 
 ## Banco e migrations
-- Migrations em `prisma/migrations/`, SQL escrito à mão quando há RLS, `REVOKE` ou CHECKs. Todas as tabelas têm RLS habilitada sem políticas e sem grants para `anon`/`authenticated`: o acesso é só pelo backend via Prisma. Novas tabelas devem seguir o mesmo bloco de RLS e `REVOKE`.
+- Migrations em `prisma/migrations/`, SQL escrito à mão quando há RLS, `REVOKE` ou CHECKs. Em produção (Supabase) todas as tabelas têm RLS habilitada sem políticas e sem grants para `anon`/`authenticated`: o acesso é só pelo backend via Prisma. Mas só as 4 tabelas de conta pública executam `ENABLE ROW LEVEL SECURITY` nas migrations; nas outras 14 o RLS vem do Supabase, não de um banco criado só pelas migrations. Novas tabelas devem seguir o mesmo bloco de RLS e `REVOKE`.
 - Produção é o projeto Supabase Toolsfy-CP. Migrations não rodam no deploy da Vercel; são aplicadas manualmente com `npm run db:migrate` e `DIRECT_URL`.
 - O histórico `_prisma_migrations` de produção pode divergir do repositório quando algo foi aplicado pelo Supabase. Confira `npx prisma migrate status` antes de qualquer `migrate deploy`; reconcilie com `prisma migrate resolve --applied`, nunca com INSERT manual.
 
