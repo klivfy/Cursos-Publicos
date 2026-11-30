@@ -67,12 +67,12 @@ export function home(
     )
     .join(
       "",
-    )}</div></section><section class="wrap section"><div class="sectionhead"><div>${tag("Explore o catálogo")}<h2>Cursos em destaque</h2></div><a class="outline" href="/cursos/">Ver todos os cursos</a></div>${demonstration ? '<p class="demo-note">' + icon("info", 14) + " Indicadores do catálogo de demonstração.</p>" : ""}${data.length ? "" : "<p>Nenhum curso publicado no momento.</p>"}<div class="cards">${data
+    )}</div></section><section class="wrap section"><div class="sectionhead"><div><h2>Cursos em destaque</h2></div><a class="outline" href="/cursos/">Ver todos os cursos</a></div>${demonstration ? '<p class="demo-note">' + icon("info", 14) + " Indicadores do catálogo de demonstração.</p>" : ""}${data.length ? "" : "<p>Nenhum curso publicado no momento.</p>"}<div class="cards">${data
     .slice(0, 6)
     .map((c) => card(c, saved.includes(c.slug)))
     .join(
       "",
-    )}</div></section><section class="pale"><div class="wrap section"><h2>Como funciona</h2>${steps}<a href="/como-funciona/">Conhecer os critérios do catálogo</a></div></section><section class="wrap section split"><div>${tag("Transparência")}<h2>Da fonte oficial até você</h2><p>O Curso Público organiza oportunidades. Cada instituição oferece seus cursos e recebe as inscrições no próprio portal.</p><p>Requisitos e datas podem mudar. Confira a data de verificação e consulte a fonte antes de se inscrever.</p></div>${alertsEnabled ? `<div class="panel"><h2>Teste os alertas de cursos</h2><p>Escolha os assuntos que deseja acompanhar.</p>${alerts(data)}</div>` : ""}</section>`;
+    )}</div></section><section class="pale"><div class="wrap section"><h2>Como funciona</h2>${steps}<a href="/como-funciona/">Conhecer os critérios do catálogo</a></div></section><section class="wrap section split"><div><h2>Da fonte oficial até você</h2><p>O Curso Público organiza oportunidades. Cada instituição oferece seus cursos e recebe as inscrições no próprio portal.</p><p>Requisitos e datas podem mudar. Confira a data de verificação e consulte a fonte antes de se inscrever.</p></div>${alertsEnabled ? `<div class="panel"><h2>Teste os alertas de cursos</h2><p>Escolha os assuntos que deseja acompanhar.</p>${alerts(data)}</div>` : ""}</section>`;
 }
 export function detail(c, data, saved, reportsEnabled = true) {
   if (!c)
