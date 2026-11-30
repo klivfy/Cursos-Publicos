@@ -1239,13 +1239,26 @@ fieldset {
     max-width: 60ch;
   }
 }
+::selection {
+  background: var(--color-status-success-surface);
+  color: var(--color-text-primary);
+}
+input,
+textarea,
+select {
+  caret-color: var(--color-action-primary);
+}
+html {
+  scrollbar-color: var(--color-muted-green) var(--color-subtle);
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition: none !important;
     animation: none !important;
+    scroll-behavior: auto !important;
   }
+  /* Transições de cor e fundo continuam: são feedback, não movimento. */
 }
 @media (forced-colors: active) {
   button,
