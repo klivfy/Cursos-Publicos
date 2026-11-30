@@ -36,8 +36,21 @@ try {
           process.argv.find((arg) => arg.startsWith("--limit="))?.slice(8) ??
             20,
         ),
+        {
+          productionConfirmed: process.argv.includes(
+            "--confirm-production-import",
+          ),
+        },
       )
     : undefined;
+  if (connector)
+    console.log(
+      JSON.stringify({
+        plan: dryRun ? "simulação" : "gravação",
+        environment: process.env.APP_ENV || "development",
+        ...connector.metadata,
+      }),
+    );
   const sources = key
     ? [{ key }]
     : await db.source.findMany({ where: { type: "FIXTURE", active: true } });

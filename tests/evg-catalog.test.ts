@@ -91,3 +91,54 @@ test("importação EV.G exclui curso exclusivo e mantém requisitos desconhecido
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("importação EV.G em produção exige confirmação explícita e a fonte certa", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "curso-publico-evg-"));
+  const path = join(dir, "test.csv");
+  const previous = process.env.APP_ENV;
+  try {
+    await writeFile(path, sample([fields]));
+    const source = {
+      id: "source",
+      key: evgSourceKey,
+      type: "MANUAL",
+      baseUrl: evgExportUrl,
+      institutionId: "institution",
+    } as ConnectorContext["source"];
+    const context = { source, maxItems: 20 };
+    const plain = await EvgCatalogFile.fromFile(path, "2026-11-27", 0, 20);
+    const confirmed = await EvgCatalogFile.fromFile(path, "2026-11-27", 0, 20, {
+      productionConfirmed: true,
+    });
+    assert.equal(plain.metadata.productionConfirmed, false);
+    assert.equal(confirmed.metadata.productionConfirmed, true);
+
+    process.env.APP_ENV = "production";
+    const denied = await plain.canRun(context);
+    assert.equal(denied.allowed, false);
+    assert.match(denied.reason, /--confirm-production-import/);
+    assert.equal((await confirmed.canRun(context)).allowed, true);
+    for (const wrong of [
+      { ...source, key: "outra-fonte" },
+      { ...source, type: "FIXTURE" },
+      { ...source, baseUrl: "https://exemplo.test/catalogo.csv" },
+      { ...source, institutionId: null },
+    ])
+      assert.equal(
+        (
+          await confirmed.canRun({
+            source: wrong as ConnectorContext["source"],
+            maxItems: 20,
+          })
+        ).allowed,
+        false,
+      );
+
+    process.env.APP_ENV = "staging";
+    assert.equal((await plain.canRun(context)).allowed, true);
+  } finally {
+    if (previous === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = previous;
+    await rm(dir, { recursive: true, force: true });
+  }
+});
