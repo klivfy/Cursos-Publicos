@@ -114,5 +114,5 @@ A primeira execução teve 26 de 28 E2E. As duas falhas eram seletores ambíguos
 | Node 24 | Coberto pelo CI remoto, que usa Node 24. A execução local desta revalidação foi em Node 22 |
 | Ensaio de restauração | Executado em 30/11 com as nove migrations: 18 tabelas, 25 cursos e uma linha em cada tabela de conta pública, conteúdo idêntico no destino. O RLS foi preservado (4 de 18 na origem e no destino). Veja [o resultado e os limites](../operations/backup-restore.md). |
 | Docker Compose | Não executado |
-| Reconciliação de `_prisma_migrations` | Concluída em 30/11 por INSERT das três linhas, validado antes em banco local (`migrate status` de 3 pendentes para "up to date"). Produção tem nove linhas. Veja o [ADR 0006](../decisions/0006-contas-publicas.md). |
+| Reconciliação de `_prisma_migrations` | Concluída em 30/11 por INSERT das três linhas, validado antes em banco local (`migrate status` de 3 pendentes para "up to date"). Produção tinha nove linhas e passou a dez com a migration `202611300002` (RLS e retirada das permissões da API nas 13 tabelas de aplicação, aplicada em 30/11, 294 permissões para 0). Veja o [ADR 0006](../decisions/0006-contas-publicas.md). |
 | Entrega real de e-mail e SMS | Depende de SMTP e provedor de SMS configurados no Supabase |
