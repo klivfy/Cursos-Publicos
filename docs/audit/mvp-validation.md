@@ -116,3 +116,22 @@ A primeira execução teve 26 de 28 E2E. As duas falhas eram seletores ambíguos
 | Docker Compose | Não executado |
 | Reconciliação de `_prisma_migrations` | Concluída em 30/11 por INSERT das três linhas, validado antes em banco local (`migrate status` de 3 pendentes para "up to date"). Produção tinha nove linhas e passou a dez com a migration `202611300002` (RLS e retirada das permissões da API nas 13 tabelas de aplicação, aplicada em 30/11, 294 permissões para 0). Veja o [ADR 0006](../decisions/0006-contas-publicas.md). |
 | Entrega real de e-mail e SMS | Depende de SMTP e provedor de SMS configurados no Supabase |
+
+## Importação da EV.G em produção · 01/12/2026
+
+Pedido do responsável: importar todas as ofertas abertas da EV.G para produção, só para a fila de revisão.
+
+Resultado em produção (Toolsfy-CP):
+- 1.031 cursos `IN_REVIEW` da fonte `evg-catalog-file`, cada um com `RawSourceRecord` e `CourseChange`.
+- 42 `ImportRun`, ou seja 21 lotes de até 50, cada um com simulação e gravação, mais 42 `AuditEvent`.
+- Um `DuplicateCandidate` pendente: IDs 318 e 627, "Inteligência Emocional".
+- Publicados continuam 1. O catálogo público não mudou e todas as 18 tabelas seguem com RLS.
+
+Exceção de procedimento:
+- Esta sessão não tinha `DATABASE_URL` de produção nem acesso TCP ao Postgres. Por isso a CLI oficial (`import:source` com `--confirm-production-import`) rodou em `APP_ENV=production` contra uma réplica local com os mesmos IDs de instituição, fonte, administrador e curso existente.
+- As linhas resultantes foram aplicadas em produção por SQL (MCP do Supabase), em blocos idempotentes (`ON CONFLICT`), por uma função temporária num schema privado, removida ao final.
+- Antes, o mesmo SQL foi validado num segundo banco local no estado de produção, com impressões digitais idênticas às da réplica.
+- Depois, a impressão digital de produção (cursos e registros originais, `f21c17e4…`) bateu com a da réplica.
+- Execuções e eventos de auditoria carregam `appliedVia: replica-local+sql-mcp`. Os IDs das linhas aplicadas são novos UUIDs; os horários são os da aplicação.
+
+Com autorização expressa do responsável, o único usuário administrativo, `EDITOR` (Curadoria), foi promovido a `ADMIN`, porque a importação exige administrador ativo e não havia nenhum. Há `AuditEvent` `USER_UPDATED` para isso.

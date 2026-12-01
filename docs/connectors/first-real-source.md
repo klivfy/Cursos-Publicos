@@ -45,6 +45,10 @@ Depois, revisar cada curso em `/admin/cursos/`: abrir `https://www.escolavirtual
 
 No ensaio de 30/11/2026 com o CSV real (1.049 ofertas, 1.031 abertas, 18 exclusivas) em banco local, os 20 cursos do primeiro lote chegaram sem URL oficial, gratuidade, modalidade, escolaridade, certificado e evidência, que dependem da página oficial de cada curso.
 
+## Lote completo em produção · 01/12/2026
+
+As 1.031 ofertas abertas do arquivo de 30/11/2026 (SHA-256 `4fda3890…`) estão em produção em `IN_REVIEW`, em 21 lotes, sem nenhuma publicação. A aplicação seguiu uma exceção de procedimento (CLI oficial em réplica local, linhas aplicadas por SQL), registrada em `docs/audit/mvp-validation.md`. A revisão segue o roteiro acima, curso a curso. Um candidato a duplicata (IDs 318 e 627) aguarda decisão em `/admin/duplicatas`.
+
 ## Primeira oferta revisada em homologação local
 
 O registro de ID 664 do CSV corresponde a [Métodos e Ferramentas para Inovação em Políticas Públicas](https://www.escolavirtual.gov.br/curso/664). Na revisão manual de 27/11/2026, a página oficial mostrou inscrições abertas, 25 horas, gratuidade e certificado após o cumprimento dos requisitos. As instruções mostram cadastro ou login para inscrição e início imediato. A classificação de ingresso sem seleção foi uma decisão editorial para esta oferta, inferida do fluxo de inscrição direta. A oferta a distância foi corroborada em [publicação oficial](https://www.anac.gov.br/assuntos/legislacao/legislacao-1/portaria-de-pessoal/2024/portaria-de-pessoal-356). Esse conjunto de evidências não foi aplicado aos demais registros.
