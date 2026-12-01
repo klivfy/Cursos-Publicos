@@ -1,9 +1,18 @@
+import { adminPage, editorialScope, editorialScopeOptions, filterValue } from "../../../src/modules/editorial/scope";
+import { duplicateStatusLabels, formatDateTime, label } from "../../../src/modules/editorial/labels";
+import { ListPagination, ResultCount, ScopeFields } from "../list-controls";
 import { requireAdmin } from "../../../src/modules/authentication/context";
 import { listDuplicates } from "../../../src/modules/duplicates/service";
 import { ActionForm } from "../components";
-export default async function Duplicates() {
+import { languageLabels } from "../../../src/modules/editorial/evidence";
+export default async function Duplicates({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { user, csrf } = await requireAdmin();
-  const { rows, courses } = await listDuplicates();
+  const params = await searchParams;
+  const scope = editorialScope(params);
+  const state = filterValue(params.status);
+  const status = Object.hasOwn(duplicateStatusLabels, state) ? state : "";
+  const page = adminPage(params.p);
+  const [{ rows, total }, options] = await Promise.all([listDuplicates(scope, status, page), editorialScopeOptions()]);
   return (
     <>
       <h1>Possíveis duplicatas</h1>
@@ -11,23 +20,30 @@ export default async function Duplicates() {
         A pontuação orienta a revisão. Nenhuma sugestão mescla ou exclui
         registros automaticamente.
       </p>
+      <form className="formgrid panel">
+        <ScopeFields scope={scope} options={options} />
+        <label>Situação da duplicata
+          <select name="status" defaultValue={status}>
+            <option value="">Todas as situações</option>
+            {Object.entries(duplicateStatusLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </label>
+        <button className="btn">Filtrar duplicatas</button>
+      </form>
+      <ResultCount count={total} singular="sugestão encontrada" plural="sugestões encontradas" />
       {rows.length === 0 && <p>Nenhuma sugestão encontrada.</p>}
       {rows.map((r) => (
         <section className="panel spaced" key={r.id}>
           <h2>
-            {r.score} pontos · {r.status}
+            {r.score} pontos · {label(duplicateStatusLabels, r.status)}
           </h2>
           <ul>
-            {[r.firstCourseId, r.secondCourseId].map((id) => (
-              <li key={id}>
-                <a href={"/admin/cursos/" + id + "/"}>
-                  {courses.find((c) => c.id === id)?.title || "Revisar curso"}
-                </a>
+            {[r.firstCourse, r.secondCourse].map((course) => (
+              <li key={course.id}>
+                <a href={"/admin/cursos/" + course.id + "/"}>{course.title}</a>
                 <p>
-                  {courses.find((c) => c.id === id)?.modality} ·{" "}
-                  {courses
-                    .find((c) => c.id === id)
-                    ?.registrationEnd?.toISOString() || "Sem prazo"}
+                  {course.externalId} · {languageLabels[course.languageCode ?? ""] ?? "Idioma a confirmar"} ·{" "}
+                  {course.registrationEnd ? formatDateTime(course.registrationEnd) : "Sem prazo"}
                 </p>
               </li>
             ))}
@@ -53,6 +69,7 @@ export default async function Duplicates() {
           )}
         </section>
       ))}
+      <ListPagination path="/admin/duplicatas/" params={{ ...scope, status }} page={page} total={total} />
     </>
   );
 }

@@ -12,20 +12,20 @@ const smtpSettings = z.object({
   APP_BASE_URL: z.url({ protocol: /^https$/ }),
 });
 
-export function accountMailMode(): "local" | "smtp" | null {
+export function accountMailMode(scope: "public" | "admin" = "public"): "local" | "smtp" | null {
   if (["development", "test"].includes(process.env.APP_ENV || ""))
     return "local";
   if (
     ["staging", "production"].includes(process.env.APP_ENV || "") &&
-    process.env.ACCOUNT_EMAIL_PROVIDER === "smtp" &&
+    (scope === "admin" ? process.env.ADMIN_EMAIL_PROVIDER : process.env.ACCOUNT_EMAIL_PROVIDER) === "smtp" &&
     smtpSettings.safeParse(process.env).success
   )
     return "smtp";
   return null;
 }
 
-export async function sendAccountMail(message: EmailMessage) {
-  const mode = accountMailMode();
+export async function sendAccountMail(message: EmailMessage, scope: "public" | "admin" = "public") {
+  const mode = accountMailMode(scope);
   if (mode === "local") return new LocalMailbox().send(message);
   if (mode !== "smtp") throw new AppError(503, "Envio de e-mail indisponível.");
   const settings = smtpSettings.parse(process.env);

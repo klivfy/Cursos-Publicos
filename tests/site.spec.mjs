@@ -3,7 +3,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 async function visit(page, route) {
   await page.goto(route);
-  await page.locator('#app[data-ready="true"]').waitFor();
+  if (new URL(page.url()).pathname === "/como-funciona/")
+    await page.getByRole("heading", { level: 1, name: "Como funciona" }).waitFor();
+  else await page.locator('#app[data-ready="true"]').waitFor();
 }
 const detail = "/cursos/introducao-a-programacao-com-python/";
 const routes = [
@@ -72,6 +74,7 @@ test("busca, filtros, favoritos e relato", async ({ page }) => {
   await expect(page.locator(".course")).toHaveCount(1);
   await page.getByText("Ver detalhes", { exact: true }).click();
   await page.getByRole("button", { name: "Salvar nos favoritos" }).click();
+  await expect(page.getByRole("link", { name: "Favoritos 1", exact: true })).toBeVisible();
   await page
     .getByRole("button", { name: "Reportar informação incorreta" })
     .click();
@@ -87,6 +90,7 @@ test("busca, filtros, favoritos e relato", async ({ page }) => {
   await expect(page.locator(".course")).toHaveCount(1);
   await page.reload();
   await page.getByRole("button", { name: "Apagar todos os favoritos" }).click();
+  await expect(page.getByRole("link", { name: "Favoritos 0", exact: true })).toBeVisible();
   await expect(page.locator("h1")).toHaveText(
     "Você ainda não salvou nenhum curso.",
   );
@@ -146,6 +150,53 @@ test("menu por teclado e estados", async ({ page }) => {
     await expect(page.locator("#scenario [role=status]")).not.toBeEmpty();
   }
 });
+
+test("Como funciona conserva o conteúdo, o menu e os favoritos sem carregar o catálogo", async ({ page, browser, baseURL }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  const requests = [];
+  page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+  await page.addInitScript(() => localStorage.setItem("cp-favoritos", '["primeiro","segundo"]'));
+  await visit(page, "/como-funciona/");
+  await expect(page).toHaveTitle("Como funciona | Curso Público");
+  await expect(page.locator("main h2")).toHaveText([
+    "Da busca à inscrição", "Quais cursos entram no catálogo?", "Ingresso e avaliação", "Gratuidade e verificação",
+  ]);
+  await expect(page.getByRole("link", { name: "Favoritos 2" })).toHaveAttribute("href", "/favoritos/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Pular para o conteúdo" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+
+  const trigger = page.getByRole("button", { name: "Abrir menu" });
+  await trigger.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Menu principal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fechar menu" })).toBeFocused();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Como funciona" })).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(requests.some((path) => path.startsWith("/api/courses") || path.startsWith("/js/"))).toBe(false);
+  const audit = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(audit.violations.map(({ id }) => id)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 760 } });
+  try {
+    const fallback = await context.newPage();
+    const response = await fallback.goto("/como-funciona/");
+    expect(response.status()).toBe(200);
+    await expect(fallback).toHaveTitle("Como funciona | Curso Público");
+    await expect(fallback.getByRole("heading", { name: "Seleção por sorteio" })).toBeVisible();
+    await expect(fallback.getByRole("link", { name: "Sobre a Klivfy" })).toHaveAttribute("href", "https://klivfy.com/pt-BR/institucional");
+    await fallback.getByRole("link", { name: "Encontrar cursos", exact: true }).first().click();
+    await expect(fallback).toHaveURL(/\/cursos\/$/);
+  } finally {
+    await context.close();
+  }
+});
 for (const [width, height] of [
   [320, 700],
   [375, 812],
@@ -198,7 +249,7 @@ test("axe nas rotas", async ({ page }) => {
     await visit(page, route);
     await page.locator("h1").waitFor();
     const result = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
     expect(
       result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),

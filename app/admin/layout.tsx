@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           </a>
           {context ? (
             <>
-              <AdminNav />
+              <AdminNav role={context.user.role} />
               <Logout csrf={context.csrf} />
             </>
           ) : (

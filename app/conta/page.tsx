@@ -1,27 +1,38 @@
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
-import { csrf } from "../../src/lib/security";
-import {
-  publicCookie,
-  session,
-} from "../../src/modules/public-account/service";
-import { AccountForm } from "./form";
-export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+import Link from "next/link";
+import { demoAlertsAvailable } from "../../src/modules/privacy/config";
+import { readProfile } from "../../src/modules/public-account/profile";
+import { AccountScreen, loadAccount } from "./account-screen";
+
+export const metadata = { title: "Minha conta | Curso Público" };
+
 export default async function Conta() {
-  const value = (await cookies()).get(publicCookie)?.value;
-  const account = await session(value);
-  if (!account || !value) redirect("/conta/login/");
-  return (
-    <main className="wrap page">
-      <h1>Minha conta</h1>
-      <p>{account.name || account.email || account.phone}</p>
-      <AccountForm action="/api/conta/logout/" redirect="/conta/login/">
-        <input type="hidden" name="csrf" value={csrf(value)} />
-        <button className="outline">Sair</button>
-      </AccountForm>
-      <p><a href="/favoritos/">Ver meus favoritos</a></p>
-      <a href="/cursos/">Voltar ao catálogo</a>
-    </main>
-  );
+  const account = await loadAccount(({ accountId, value }) => readProfile(accountId, value));
+  if (!account) return <AccountScreen section="summary" />;
+  const { data } = account;
+  return <AccountScreen section="summary" token={account.csrf}>
+    {data.name && <p className="lead">Olá, {data.name}.</p>}
+    <div className="account-summary">
+      <section className="panel" aria-labelledby="account-profile">
+        <h2 id="account-profile">Seu perfil</h2>
+        <p>{data.name ? "Edite seu nome e suas preferências de alertas." : "Adicione seu nome e personalize suas preferências de alertas."}</p>
+        <Link href="/conta/perfil/">Editar perfil</Link>
+      </section>
+      <section className="panel" aria-labelledby="account-access">
+        <h2 id="account-access">Segurança</h2>
+        <p>Confira seus contatos verificados e encerre sessões da conta.</p>
+        <Link href="/conta/seguranca/">Gerenciar acesso</Link>
+      </section>
+      <section className="panel" aria-labelledby="account-data">
+        <h2 id="account-data">Privacidade</h2>
+        <p>Baixe uma cópia dos seus dados ou solicite a exclusão da conta.</p>
+        <Link href="/conta/privacidade/">Gerenciar dados</Link>
+      </section>
+    </div>
+    <nav className="account-nav account-shortcuts" aria-label="Atalhos">
+      <Link href="/favoritos/">Ver meus favoritos</Link>
+      <Link href="/conta/perfil/#preferencias">Preferências de alertas</Link>
+      {demoAlertsAvailable() && <Link href="/alertas/">Alertas do catálogo</Link>}
+      <Link href="/cursos/">Voltar ao catálogo</Link>
+    </nav>
+  </AccountScreen>;
 }

@@ -1,0 +1,94 @@
+import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { parse } from "csv-parse/sync";
+
+test("autorização em massa preserva seleção, informa resultado parcial e exporta por curso", async ({ page, baseURL }) => {
+  page.setDefaultTimeout(12_000);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/admin/login/");
+  await page.getByLabel("E-mail").fill(process.env.E2E_EDITOR_EMAIL);
+  await page.getByLabel("Senha").fill(process.env.E2E_PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Painel editorial" })).toBeVisible();
+  await page.goto("/admin/cursos/");
+  await page.getByRole("link", { name: "Operações em massa", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Operações em massa" })).toBeVisible();
+
+  const widthFits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const axe = async () => expect((await new AxeBuilder({ page }).analyze()).violations.map((violation) => violation.id)).toEqual([]);
+  const selected = page.getByRole("status").filter({ hasText: /cursos? selecionados?/ });
+  await page.getByLabel("Agrupar por").selectOption("OFFERER");
+  await page.getByRole("combobox", { name: "Instituição ofertante", exact: true }).selectOption({ label: "Escola Nacional de Administração Pública" });
+  await page.getByRole("searchbox", { name: "Título do curso" }).fill("Lote teste");
+  await page.getByRole("button", { name: "Buscar cursos" }).press("Enter");
+  const results = page.getByRole("heading", { name: "Resultados da busca" });
+  await expect(results).toBeFocused();
+  expect(await widthFits()).toBe(true);
+  const pageToggle = page.getByRole("checkbox", { name: "Selecionar cursos desta página" });
+  await pageToggle.press("Space");
+  await expect(selected).toHaveText(/20 cursos selecionados/);
+  await pageToggle.press("Space");
+  await page.getByRole("checkbox", { name: "Selecionar =Lote teste 00", exact: true }).press("Space");
+  await page.getByRole("button", { name: "Próxima página" }).press("Enter");
+  await expect(results).toBeFocused();
+  await expect(selected).toHaveText(/1 curso selecionado/);
+  await page.getByRole("checkbox", { name: "Selecionar Lote teste 22", exact: true }).press("Space");
+  await expect(selected).toHaveText(/2 cursos selecionados/);
+  await page.getByRole("radio", { name: "Todos os 23 resultados da busca" }).press("Space");
+  await expect(selected).toHaveText(/23 cursos selecionados/);
+  await page.getByRole("radio", { name: "Escolher cursos manualmente" }).press("Space");
+  await expect(selected).toHaveText(/2 cursos selecionados/);
+  await axe();
+
+  await page.getByRole("button", { name: "Gerar prévia" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Prévia do lote" })).toBeFocused();
+  await expect(page.getByText("Aprovação de 2 cursos", { exact: true })).toBeVisible();
+  await expect(page.getByText("Gratuidade não confirmada", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sem publicação anterior.", { exact: true })).toHaveCount(2);
+  const reportPath = new URL(page.url()).pathname;
+  await axe();
+  expect(await widthFits()).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
+  expect(await widthFits()).toBe(true);
+  await page.evaluate(() => { document.documentElement.style.zoom = ""; });
+  await page.setViewportSize({ width: 320, height: 760 });
+
+  const confirm = page.getByRole("button", { name: "Confirmar aprovação" });
+  await page.getByLabel("Justificativa da decisão").fill("Aprovação sintética.");
+  await confirm.press("Enter");
+  await expect(page.getByRole("checkbox", { name: "Conferi a operação e a seleção do lote." })).toBeFocused();
+  await page.keyboard.press("Space");
+  await confirm.press("Enter");
+  const status = page.getByRole("region", { name: "Situação do lote" });
+  await expect(status.getByRole("status")).toContainText("Na fila");
+  await expect(status.getByRole("heading")).toBeFocused();
+
+  const executor = new URL("/api/internal/editorial-batches/", baseURL).href;
+  const credentials = { headers: { Authorization: "Bearer " + process.env.CRON_SECRET } };
+  expect((await page.request.head(executor)).status()).toBe(401);
+  const readiness = await page.request.head(executor, credentials);
+  expect(readiness.status()).toBe(204);
+  expect(readiness.headers()["x-editorial-worker"]).toBe("ready");
+  await page.reload();
+  await expect(status.getByRole("status")).toContainText("Na fila");
+
+  const execution = await page.request.get(executor, credentials);
+  expect(execution.ok()).toBe(true);
+  expect((await execution.json()).processed).toBe(1);
+  await expect(status.getByRole("status")).toContainText("Concluído com pendências. 1 de 2");
+  expect(await widthFits()).toBe(true);
+  const csv = await page.request.get(await page.getByRole("link", { name: "Baixar CSV" }).getAttribute("href"));
+  expect(csv.ok()).toBe(true);
+  expect(csv.headers()["content-disposition"]).toContain("attachment");
+  const rows = parse(await csv.text(), { bom: true, columns: true });
+  expect(rows).toHaveLength(2);
+  expect(rows.some((row) => row.Título === "'=Lote teste 00")).toBe(true);
+  const json = await page.request.get(await page.getByRole("link", { name: "Baixar JSON" }).getAttribute("href"));
+  expect((await json.json()).counts).toMatchObject({ SUCCEEDED: 1, BLOCKED: 1 });
+
+  await page.getByRole("link", { name: "Voltar para operações em massa" }).press("Enter");
+  await expect(page.locator(`a[href="${reportPath}"]`)).toBeVisible();
+  await page.locator(`a[href="${reportPath}"]`).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Concluído com pendências" })).toBeVisible();
+});

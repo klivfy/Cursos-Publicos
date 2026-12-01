@@ -11,11 +11,18 @@ const env = {
   ...process.env,
   DIRECT_URL: process.env.DATABASE_URL,
   AUTH_SECRET: randomBytes(32).toString("hex"),
+  CRON_SECRET: randomBytes(32).toString("hex"),
   E2E_EMAIL: "ci@example.test",
   E2E_EDITOR_EMAIL: "editor-ci@example.test",
   E2E_PASSWORD: randomBytes(24).toString("hex"),
   APP_BASE_URL: "http://127.0.0.1:3000",
   EMAIL_PROVIDER: "demo",
+  SMOKE_BASE_URL: "http://127.0.0.1:3000",
+  SMOKE_EXPECTED_ENV: "test",
+  SMOKE_MODE: "public",
+  SMOKE_COURSE_SLUG: "introducao-a-programacao-com-python",
+  SMOKE_EXPECTED_VERSION: "",
+  SMOKE_VERCEL_BYPASS: "",
 };
 async function run(command, args) {
   const child = spawn(command, args, { env, stdio: "inherit" });
@@ -73,6 +80,7 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   if (!ready) throw Error("Servidor não ficou saudável.");
+  await run("npm", ["run", "smoke:check"]);
   await run("npm", ["run", "test:e2e"]);
   await run("npm", ["run", "security:scan"]);
   await run("npm", ["audit", "--audit-level=high"]);

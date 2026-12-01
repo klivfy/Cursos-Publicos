@@ -28,3 +28,9 @@ A suíte de navegador cobre cadastro, confirmação, login, bloqueio do painel e
 4. Percorra as telas de conta com teclado e leitor de tela. Confira os rótulos, o foco nos erros e o anúncio das mensagens de sucesso. Registre a revisão, o leitor e o navegador usados, e o resultado do recebimento dos dois e-mails. A liberação em produção depende desse aceite.
 
 Para suspender novos cadastros e pedidos de recuperação, remova `ACCOUNT_EMAIL_PROVIDER` e reimplante. Para reverter toda a interface de contas, restaure o deployment anterior à ativação. Preserve as migrations aditivas e os registros existentes.
+
+## Ensaio editorial do Lote 10
+
+A revisão subiu em modo homologação sobre a cópia local restaurada. A verificação cobriu a versão, o catálogo e o detalhe, painel e conta autenticados, proteção de cache, cookies e disponibilidade do executor por `HEAD`. Com Auth simulado indisponível e cookies antigos na requisição, nove rotas públicas e da conta local responderam sem consultar o provedor. A tela de entrada manteve a opção de login por senha.
+
+Use o [roteiro de release](editorial-release.md) para repetir as verificações no candidato protegido da Vercel. O ensaio em loopback deixa a proteção de borda da Vercel e a recuperação gerenciada do Supabase para a homologação remota.

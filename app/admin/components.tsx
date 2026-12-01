@@ -1,20 +1,23 @@
 "use client";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 export function ActionForm({
   action,
   children,
   refresh = true,
   courseCreated = false,
   readLinkToken = false,
+  redirect,
 }: {
   action: string;
   children: ReactNode;
   refresh?: boolean;
   courseCreated?: boolean;
   readLinkToken?: boolean;
+  redirect?: string;
 }) {
   const [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false);
+  const status = useRef<HTMLParagraphElement>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -36,7 +39,9 @@ export function ActionForm({
         return;
       }
       setMessage(result.message || "Alteração registrada.");
-      if (action === "/api/auth/login/") location.assign("/admin/");
+      if (readLinkToken) history.replaceState(null, "", location.pathname);
+      if (redirect) location.assign(redirect);
+      else if (action === "/api/auth/login/") location.assign("/admin/");
       else if (action === "/api/auth/logout/") location.assign("/admin/login/");
       else if (courseCreated && typeof result.id === "string")
         location.assign("/admin/cursos/" + encodeURIComponent(result.id) + "/");
@@ -45,6 +50,7 @@ export function ActionForm({
       setMessage("Não foi possível conectar. Tente novamente.");
     } finally {
       setBusy(false);
+      status.current?.focus();
     }
   }
   return (
@@ -52,7 +58,7 @@ export function ActionForm({
       <fieldset disabled={busy} className="full admin-fields">
         {children}
       </fieldset>
-      <p role="status" aria-live="polite" className="full">
+      <p ref={status} tabIndex={-1} role="status" aria-live="polite" className="full">
         {busy ? "Registrando…" : message}
       </p>
     </form>

@@ -8,10 +8,13 @@ import type {
 import { FixtureConnector } from "../../connectors/fixtures/connector";
 import { PendingOfficialConnector } from "../../connectors/real/adapter";
 import { duplicateScore } from "../duplicates/rules";
+import { evidenceFields, readReviewEvidence } from "../editorial/evidence";
 const json = (value: unknown) =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const critical = [
   "free",
+  "certificate",
+  "certificateFree",
   "registrationEnd",
   "registrationStatus",
   "admissionMethod",
@@ -193,14 +196,29 @@ export async function importSource(
               processingStatus: validation.valid ? "NORMALIZED" : "IN_REVIEW",
             },
           });
+          const reviewed = before ? readReviewEvidence(before.reviewEvidence) : [];
+          const protectedFields = new Set(reviewed.flatMap(({ fields }) => fields));
+          const sourceDifferences = [...protectedFields].filter((field) =>
+            before && field in before && field in normalized &&
+            JSON.stringify(before[field as keyof typeof before]) !==
+              JSON.stringify(normalized[field as keyof typeof normalized]),
+          );
+          const retained = Object.fromEntries(sourceDifferences.map((field) =>
+            [field, before![field as keyof typeof before]],
+          ));
           const data = {
             ...normalized,
+            ...retained,
+            ...(before?.verifiedAt && { evidenceLocation: before.evidenceLocation }),
             editorialStatus: "IN_REVIEW" as const,
-            warnings: validation.warnings,
+            warnings: [
+              ...validation.warnings,
+              ...sourceDifferences.map((field) => `Fonte alterou ${evidenceFields[field]}. Confira a evidência editorial.`),
+            ],
           };
           let course;
           if (before) {
-            const change = changeType(
+            const change = sourceDifferences.length ? "CRITICAL" : changeType(
               json(before) as Record<string, unknown>,
               json(data) as Record<string, unknown>,
             );
@@ -225,7 +243,7 @@ export async function importSource(
                 beforeData: json({ ...before, publishedData: undefined }),
                 afterData: json({ ...course, publishedData: undefined }),
                 reason:
-                  validation.warnings.join("; ") ||
+                  data.warnings.join("; ") ||
                   "Mudança exige revisão editorial",
               },
             });

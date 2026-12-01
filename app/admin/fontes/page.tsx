@@ -1,3 +1,6 @@
+import { adminPage, editorialScope, editorialScopeOptions } from "../../../src/modules/editorial/scope";
+import { formatDateTime, importStatusLabels, label } from "../../../src/modules/editorial/labels";
+import { ListPagination, ResultCount, ScopeFields } from "../list-controls";
 import { requireAdmin } from "../../../src/modules/authentication/context";
 import {
   cpsMoocSourceKey,
@@ -6,10 +9,16 @@ import {
 import { listInstitutions } from "../../../src/modules/institutions/service";
 import { evgSourceKey } from "../../../src/connectors/real/evg-catalog";
 import { ActionForm } from "../components";
-export default async function Sources() {
+export default async function Sources({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { user, csrf } = await requireAdmin();
-  const sources = await listSources();
-  const institutions = await listInstitutions();
+  const params = await searchParams;
+  const scope = editorialScope(params);
+  const failed = params.falha === "sim";
+  const page = adminPage(params.p);
+  const [{ rows: sources, total }, options, institutions] = await Promise.all([
+    listSources(scope, failed, page), editorialScopeOptions(),
+    user.role === "ADMIN" ? listInstitutions() : [],
+  ]);
   return (
     <>
       <h1>Fontes e importações</h1>
@@ -63,6 +72,12 @@ export default async function Sources() {
           </ActionForm>
         </details>
       )}
+      <form className="formgrid panel spaced">
+        <ScopeFields scope={scope} options={options} />
+        <label className="check"><input type="checkbox" name="falha" value="sim" defaultChecked={failed} />Somente fontes com falha</label>
+        <div className="controls full"><button className="btn">Filtrar fontes</button><a href="/admin/fontes/">Limpar filtros</a></div>
+      </form>
+      <ResultCount count={total} singular="fonte encontrada" plural="fontes encontradas" />
       {sources.map((s) => (
         <section key={s.id} className="panel spaced">
           <h2>{s.name}</h2>
@@ -77,12 +92,12 @@ export default async function Sources() {
                   : "Aguardando autorização"}
           </p>
           <p>
-            Último sucesso: {s.lastSuccessAt?.toISOString() || "Nenhum"}
+            Último sucesso: {s.lastSuccessAt ? formatDateTime(s.lastSuccessAt) : "Nenhum"}
             <br />
-            Última falha: {s.lastErrorAt?.toISOString() || "Nenhuma"}
+            Última falha: {s.lastErrorAt ? formatDateTime(s.lastErrorAt) : "Nenhuma"}
             <br />
             Próxima execução sugerida:{" "}
-            {s.nextRunAt?.toISOString() || "Não agendada"}
+            {s.nextRunAt ? formatDateTime(s.nextRunAt) : "Não agendada"}
           </p>
           {s.lastErrorMessage && <p role="status">{s.lastErrorMessage}</p>}
           {user.role === "ADMIN" && (
@@ -166,7 +181,7 @@ export default async function Sources() {
           {s.runs.map((r) => (
             <details key={r.id}>
               <summary>
-                {r.status} · {r.startedAt.toISOString()}
+                {label(importStatusLabels, r.status)} · {formatDateTime(r.startedAt)}
               </summary>
               <p>
                 Execução {r.id} · conector {r.connectorVersion}
@@ -183,6 +198,7 @@ export default async function Sources() {
           ))}
         </section>
       ))}
+      <ListPagination path="/admin/fontes/" params={{ ...scope, falha: failed ? "sim" : undefined }} page={page} total={total} />
     </>
   );
 }

@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   try {
     requireOrigin(request);
     const context = await requireApiAdmin();
-    const input = z
+    const { csrf, ...input } = z
       .object({
         csrf: z.string(),
         name: z.string(),
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       })
       .strict()
       .parse(await jsonBody(request));
-    requireCsrf(context.token, input.csrf);
+    requireCsrf(context.token, csrf);
     const result = await createUser(context.user.id, input);
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

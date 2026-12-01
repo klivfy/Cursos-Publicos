@@ -1,3 +1,4 @@
+import { adminPageSize, scopeReports, type EditorialScope } from "../editorial/scope";
 import { z } from "zod";
 import { database } from "../../lib/database";
 import { AppError } from "../../lib/security";
@@ -114,10 +115,15 @@ export async function redactReport(actorId: string, reportId: string) {
   });
 }
 
-export async function listReports(reference = "") {
-  return database().userReport.findMany({
-    where: reference ? { id: reference } : {},
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+export async function listReports(scope: EditorialScope, reference: string, status: string, page: number) {
+  const db = database();
+  const where = { ...scopeReports(scope), ...(reference && { id: reference }), ...(status && { status }) };
+  const [total, rows] = await db.$transaction([
+    db.userReport.count({ where }),
+    db.userReport.findMany({
+      where, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * adminPageSize, take: adminPageSize,
+    }),
+  ], { isolationLevel: "RepeatableRead" });
+  return { total, rows };
 }

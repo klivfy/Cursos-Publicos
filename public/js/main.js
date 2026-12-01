@@ -1,5 +1,5 @@
 import { shell } from "./shell.js";
-import { brand, icon, card, crumb, demo } from "./ui.js";
+import { brand, icon, card, crumb, demo, readStoredFavorites } from "./ui.js";
 import { catalog } from "./catalog.js";
 import {
   catalogIndependentPages,
@@ -15,12 +15,7 @@ const root = document.querySelector("#app"),
   [path, slug] = parts,
   alertsEnabled = root.dataset.alerts !== "false",
   reportsEnabled = root.dataset.reports !== "false";
-let localFavorites = [];
-try {
-  const parsed = JSON.parse(localStorage.getItem("cp-favoritos") || "[]");
-  if (Array.isArray(parsed))
-    localFavorites = parsed.filter((s) => typeof s === "string");
-} catch {}
+let localFavorites = readStoredFavorites();
 let saved = localFavorites;
 let accountCsrf;
 let accountPending = root.dataset.accountCookie === "true";
@@ -73,7 +68,6 @@ function render(updateMarkup = true) {
           : path === "design-system"
             ? system(data)
             : [
-                  "como-funciona",
                   "para-instituicoes",
                   "acessibilidade",
                   "alertas",
@@ -149,7 +143,7 @@ document.addEventListener("click", async (e) => {
     try {
       localStorage.removeItem("cp-favoritos");
       saved = localFavorites = [];
-      root.querySelector(".count").textContent = "0";
+      updateFavoriteCount();
       render();
       main.querySelector(".btn")?.focus();
       notify("Favoritos apagados deste navegador.");
@@ -167,7 +161,7 @@ document.addEventListener("click", async (e) => {
     } catch {
       stored = false;
     }
-    document.querySelector(".count").textContent = saved.length;
+    updateFavoriteCount();
     if (path === "favoritos") {
       render();
       (main.querySelector("[data-fav]") || main.querySelector(".btn"))?.focus();
@@ -208,7 +202,9 @@ function localFavoritesToCopy() {
 }
 
 function updateFavoriteCount() {
-  root.querySelector(".count").textContent = saved.length;
+  const link = root.querySelector(".favlink");
+  link.querySelector(".count").textContent = saved.length;
+  link.setAttribute("aria-label", `Favoritos ${saved.length}`);
 }
 
 async function loadAccountFavorites() {

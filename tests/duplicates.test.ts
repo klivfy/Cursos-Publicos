@@ -40,6 +40,12 @@ test("duplicatas: identidade, variação de título, instituições, edições e
       .score < 70,
   );
 });
+test("ofertas em idiomas confirmados diferentes não geram sugestão", () => {
+  assert.equal(duplicateScore(
+    { ...base, languageCode: "pt" },
+    { ...base, externalId: "2", languageCode: "es" },
+  ).score, 0);
+});
 test("classificação de mudanças críticas e não críticas", () => {
   assert.equal(changeType({ title: "a" }, { title: "a" }), "NONE");
   assert.equal(

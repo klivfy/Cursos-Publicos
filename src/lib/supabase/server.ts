@@ -4,6 +4,7 @@ import { supabaseConfig } from "./config";
 
 export async function createClient() {
   const cookieStore = await cookies();
+  const deadline = AbortSignal.timeout(4000);
   const { NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY } =
     supabaseConfig();
 
@@ -11,6 +12,12 @@ export async function createClient() {
     NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      global: {
+        fetch(input, init) {
+          const signal = init?.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
+          return fetch(input, { ...init, signal });
+        },
+      },
       cookies: {
         getAll() {
           return cookieStore.getAll();

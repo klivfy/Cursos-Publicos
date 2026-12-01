@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { database } from "../../lib/database";
-import { AppError, digest } from "../../lib/security";
+import { AppError } from "../../lib/security";
+import { lockAccountSession } from "./account-session";
 
 const limit = 100;
 const slug = z
@@ -35,24 +36,7 @@ export async function changeFavorites(
 ) {
   const command = mutation.parse(input);
   return database().$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "PublicAccount" WHERE id = ${accountId} FOR UPDATE`;
-    const activeSession = await tx.publicAccountSession.findFirst({
-      where: {
-        accountId,
-        tokenHash: digest(sessionToken),
-        expiresAt: { gt: new Date() },
-        account: {
-          disabledAt: null,
-          OR: [
-            { emailVerifiedAt: { not: null } },
-            { phoneVerifiedAt: { not: null } },
-          ],
-        },
-      },
-      select: { tokenHash: true },
-    });
-    if (!activeSession)
-      throw new AppError(401, "Entre novamente para continuar.");
+    await lockAccountSession(tx, accountId, sessionToken);
     if (command.action === "clear") {
       await tx.publicAccountFavorite.deleteMany({ where: { accountId } });
       return [];
