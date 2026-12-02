@@ -2,11 +2,16 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { createClient } from "../../src/lib/supabase/browser";
+import { isAuthError } from "@supabase/supabase-js";
 
 type Method = "email" | "phone";
 
-export function SupabaseLogin() {
-  const [method, setMethod] = useState<Method>("email");
+export function SupabaseLogin({ email, phone, signup }: {
+  email: boolean;
+  phone: boolean;
+  signup: boolean;
+}) {
+  const [method, setMethod] = useState<Method>(email ? "email" : "phone");
   const [destination, setDestination] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -16,7 +21,7 @@ export function SupabaseLogin() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (sent && method === "email")) return;
     setBusy(true);
     setMessage("");
     try {
@@ -28,11 +33,12 @@ export function SupabaseLogin() {
                 email: destination.trim().toLowerCase(),
                 options: {
                   emailRedirectTo: `${window.location.origin}/auth/callback`,
+                  shouldCreateUser: signup,
                 },
               })
             : await supabase.auth.signInWithOtp({
                 phone: destination.trim(),
-                options: { shouldCreateUser: true },
+                options: { shouldCreateUser: signup },
               });
         if (result.error) throw result.error;
         setSent(true);
@@ -54,16 +60,20 @@ export function SupabaseLogin() {
           body: "{}",
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Não foi possível entrar.");
+        if (!response.ok) {
+          setMessage(result.error || "Não foi possível entrar. Tente novamente.");
+          return;
+        }
         window.location.assign("/conta/");
         return;
       }
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "";
       setMessage(
-        detail.includes("fetch")
-          ? "Não foi possível conectar ao serviço de autenticação. Tente novamente."
-          : detail || "Não foi possível enviar ou validar o código. Tente novamente.",
+        isAuthError(error) && error.status === 429
+          ? "Muitas tentativas. Aguarde alguns minutos e tente novamente."
+          : sent
+            ? "Não foi possível validar o código. Confira o SMS ou solicite outro código."
+            : "Não foi possível enviar a mensagem de acesso. Tente novamente em alguns minutos.",
       );
     } finally {
       setBusy(false);
@@ -82,9 +92,10 @@ export function SupabaseLogin() {
   return (
     <section aria-labelledby="access-code-title">
       <h2 id="access-code-title">Entrar sem senha</h2>
-      <p>Receba um link no e-mail ou um código por SMS.</p>
+      <p>{email && phone ? "Receba um link no e-mail ou um código por SMS." :
+        email ? "Receba um link de acesso no e-mail." : "Receba um código de acesso por SMS."}</p>
       <div className="formgrid">
-        <fieldset className="full" disabled={busy}>
+        {email && phone && <fieldset className="full" disabled={busy}>
           <legend>Escolha como quer entrar</legend>
           <label>
             <input
@@ -104,7 +115,7 @@ export function SupabaseLogin() {
             />
             Telefone
           </label>
-        </fieldset>
+        </fieldset>}
         <form className="formgrid full" onSubmit={submit}>
           <label>
             {method === "email" ? "E-mail" : "Telefone com código do país"}
@@ -140,7 +151,7 @@ export function SupabaseLogin() {
               />
             </label>
           )}
-          <button className="btn" type="submit" disabled={busy}>
+          <button className="btn" type="submit" disabled={busy || (sent && method === "email")}>
             {busy
               ? "Aguarde…"
               : sent && method === "phone"
@@ -151,6 +162,15 @@ export function SupabaseLogin() {
                     ? "Enviar link de acesso"
                     : "Enviar código por SMS"}
           </button>
+          {sent && (
+            <button className="outline" type="button" disabled={busy} onClick={() => {
+              setSent(false);
+              setCode("");
+              setMessage("");
+            }}>
+              {method === "email" ? "Solicitar outro link" : "Solicitar outro código"}
+            </button>
+          )}
         </form>
       </div>
       <p ref={status} tabIndex={-1} role="status" aria-live="polite">

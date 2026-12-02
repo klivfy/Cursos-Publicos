@@ -1,50 +1,52 @@
+import type { EditorialStatus, Prisma } from "@prisma/client";
 import { database } from "../../lib/database";
-import { z } from "zod";
-export async function overview() {
-  const db = database();
-  const [published, review, outdated, failed, reports, duplicates, last] =
-    await Promise.all([
-      db.course.count({
-        where: { publishedAt: { not: null }, archivedAt: null },
-      }),
-      db.course.count({ where: { editorialStatus: "IN_REVIEW" } }),
-      db.course.count({ where: { editorialStatus: "OUTDATED" } }),
-      db.source.count({ where: { lastErrorMessage: { not: null } } }),
-      db.userReport.count({ where: { status: "NEW" } }),
-      db.duplicateCandidate.count({ where: { status: "PENDING" } }),
-      db.importRun.findFirst({ orderBy: { startedAt: "desc" } }),
+import { adminPageSize, scopeCourses, scopeDuplicates, scopeReports, scopeSources, type EditorialScope } from "./scope";
+import { blockedCourses, blockerFilter, courseListSelect } from "./queue";
+
+const publishedCourse = { publishedAt: { not: null }, archivedAt: null } satisfies Prisma.CourseWhereInput;
+export const failedSource = { lastErrorMessage: { not: null } } satisfies Prisma.SourceWhereInput;
+
+const snapshot = { isolationLevel: "RepeatableRead", timeout: 15000 } as const;
+
+export async function overview(scope: EditorialScope) {
+  return database().$transaction(async (tx) => {
+    const courses = scopeCourses(scope);
+    const sources = scopeSources(scope);
+    const [published, review, outdated, failed, reports, duplicates, last, blocked] = await Promise.all([
+      tx.course.count({ where: { ...courses, ...publishedCourse } }),
+      tx.course.count({ where: { ...courses, editorialStatus: "IN_REVIEW" } }),
+      tx.course.count({ where: { ...courses, editorialStatus: "OUTDATED" } }),
+      tx.source.count({ where: { ...sources, ...failedSource } }),
+      tx.userReport.count({ where: { ...scopeReports(scope), status: "NEW" } }),
+      tx.duplicateCandidate.count({ where: { ...scopeDuplicates(scope), status: "PENDING" } }),
+      tx.importRun.findFirst({ where: { source: sources }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], select: { status: true, startedAt: true } }),
+      blockedCourses(tx, courses, "todos"),
     ]);
-  return { published, review, outdated, failed, reports, duplicates, last };
+    return { published, review, outdated, failed, reports, duplicates, last, blocked: blocked.total };
+  }, snapshot);
 }
-export async function editorialCourses(
-  query: string,
-  status: string,
-  page = 1,
-) {
-  const q = z.string().max(100).parse(query);
-  const p = z.number().int().min(1).max(1000).parse(page);
-  const state = z
-    .enum([
-      "",
-      "IMPORTED",
-      "IN_REVIEW",
-      "APPROVED",
-      "PUBLISHED",
-      "OUTDATED",
-      "REJECTED",
-      "ARCHIVED",
-    ])
-    .parse(status);
-  return database().course.findMany({
-    where: {
-      title: { contains: q, mode: "insensitive" },
-      ...(state ? { editorialStatus: state } : {}),
-    },
-    include: { institution: true },
-    orderBy: { updatedAt: "desc" },
-    take: 30,
-    skip: (p - 1) * 30,
-  });
+
+export async function editorialCourses(scope: EditorialScope, q: string, status: EditorialStatus | undefined, published: boolean, blocker: string | undefined, page: number) {
+  const where: Prisma.CourseWhereInput = {
+    ...scopeCourses(scope),
+    ...(q && { title: { contains: q, mode: "insensitive" } }),
+    ...(status && { editorialStatus: status }),
+    ...(published && publishedCourse),
+  };
+  const offset = (page - 1) * adminPageSize;
+  return database().$transaction(async (tx) => {
+    const block = blocker && blockerFilter(blocker);
+    if (block) return blockedCourses(tx, where, block, offset, adminPageSize);
+
+    const [total, items] = await Promise.all([
+      tx.course.count({ where }),
+      tx.course.findMany({
+        where, select: courseListSelect, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        take: adminPageSize, skip: offset,
+      }),
+    ]);
+    return { total, rows: items.map((row) => ({ ...row, issues: [] as string[] })) };
+  }, snapshot);
 }
 export async function editorialDetail(id: string) {
   const db = database();
@@ -52,6 +54,8 @@ export async function editorialDetail(id: string) {
     where: { id },
     include: {
       institution: true,
+      offeringInstitution: { select: { name: true } },
+      certifyingInstitution: { select: { name: true } },
       source: true,
       changes: { orderBy: { createdAt: "desc" }, take: 40 },
     },
@@ -61,5 +65,15 @@ export async function editorialDetail(id: string) {
     orderBy: { fetchedAt: "desc" },
     take: 5,
   });
-  return { course, raw };
+  const institutions = await db.institution.findMany({
+    where: {
+      OR: [
+        { active: true },
+        { id: { in: [course.offeringInstitutionId, course.certifyingInstitutionId].filter((id): id is string => id !== null) } },
+      ],
+    },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  return { course, raw, institutions };
 }

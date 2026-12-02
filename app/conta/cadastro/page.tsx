@@ -1,18 +1,23 @@
 import { AccountForm } from "../form";
 import { accountMailMode } from "../../../src/modules/public-account/mail";
+import { publicAuthMethods } from "../../../src/modules/public-account/methods";
+import { SupabaseLogin } from "../supabase-login";
 export const dynamic = "force-dynamic";
-export default function Cadastro() {
+export default async function Cadastro() {
   const mode = accountMailMode();
+  const methods = await publicAuthMethods();
+  const signup = methods.signup && (methods.email || methods.phone);
   return (
     <main className="wrap page">
       <h1>Criar conta</h1>
-      <p>
+      {signup && <SupabaseLogin {...methods} />}
+      {(!signup || mode) && <p>
         {mode === "local"
           ? "Use um endereço terminado em @example.test. O link de confirmação ficará na caixa local."
           : mode === "smtp"
             ? "Enviaremos um link para confirmar seu e-mail e definir a senha."
             : "O cadastro está temporariamente indisponível."}
-      </p>
+      </p>}
       {mode && (
         <AccountForm action="/api/conta/cadastro/">
           <label>

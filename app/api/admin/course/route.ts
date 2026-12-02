@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       if (!(key in input)) continue;
       const value = input[key];
       if (
-        ["officialUrl", "modality", "evidenceExcerpt"].includes(key) &&
+        ["officialUrl", "modality", "evidenceExcerpt", "offeringInstitutionId", "certifyingInstitutionId", "languageCode"].includes(key) &&
         typeof value === "string" &&
         !value.trim()
       ) {
@@ -62,6 +62,7 @@ export async function POST(request: Request) {
                 "lottery",
                 "continuousEnrollment",
                 "certificate",
+                "certificateFree",
               ].includes(key)
             ? z.enum(["true", "false", "null"]).parse(value) === "null"
               ? null

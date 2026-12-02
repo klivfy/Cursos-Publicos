@@ -14,7 +14,7 @@ export const esc = (v) =>
         c
       ],
   );
-const paths = {
+export const paths = {
   book: "M3 5c4-1 7 0 9 2 2-2 5-3 9-2v14c-4-1-7 0-9 2-2-2-5-3-9-2z M12 7v14",
   search: "M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   heart:
@@ -38,11 +38,21 @@ const paths = {
 };
 export const icon = (key, size = 18) =>
   `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key] || paths.book}"/></svg>`;
+export const markBook = "M9 11v17l10 4V15zM22 15v17l9-5V10z";
+export const markRibbon = "M12 7l8 4 9-5";
 export const mark =
-  '<svg aria-hidden="true" viewBox="0 0 40 40" width="36" height="36" fill="none"><rect width="40" height="40" rx="9" fill="#126953"/><path d="M9 11v17l10 4V15zM22 15v17l9-5V10z" fill="#fff"/><path d="M12 7l8 4 9-5" stroke="#d3df8e" stroke-width="2.5"/></svg>';
+  `<svg aria-hidden="true" viewBox="0 0 40 40" width="36" height="36" fill="none"><rect width="40" height="40" rx="9" fill="#126953"/><path d="${markBook}" fill="#fff"/><path d="${markRibbon}" stroke="#d3df8e" stroke-width="2.5"/></svg>`;
 export const brand = `<a class="brand" href="/">${mark}<span>Curso Público</span></a>`;
 export const demo =
   "Catálogo de demonstração. As ofertas apresentadas nesta versão podem não representar inscrições reais ou atuais.";
+export function readStoredFavorites() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("cp-favoritos") || "[]");
+    return Array.isArray(parsed) ? parsed.filter((slug) => typeof slug === "string") : [];
+  } catch {
+    return [];
+  }
+}
 export const normalize = (v) =>
   v
     .normalize("NFD")

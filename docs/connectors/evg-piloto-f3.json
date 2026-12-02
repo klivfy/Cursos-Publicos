@@ -1,0 +1,114 @@
+{
+  "source": "evg-catalog-file",
+  "checkedAt": "2026-12-01T18:03:27.000Z",
+  "duplicate": {
+    "externalIds": [
+      "318",
+      "627"
+    ],
+    "status": "DISMISSED",
+    "reason": "Ofertas distintas nas fichas oficiais da EV.G. A oferta 318 é em português e foi lançada em 14/08/2020. A oferta 627 é em espanhol e foi lançada em 15/09/2021. Ambas têm 50 horas e inscrições próprias."
+  },
+  "courses": [
+    {
+      "externalId": "252",
+      "expectedVersion": 1,
+      "title": "Mundo Conectado – Manual de Sobrevivência",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/mundo-conectado-manual-de-sobrevivencia",
+      "workloadHours": 10,
+      "languageCode": "pt",
+      "certifierSlug": "tribunal-de-contas-da-uniao",
+      "certifierName": "Tribunal de Contas da União"
+    },
+    {
+      "externalId": "257",
+      "expectedVersion": 1,
+      "title": "Gestão Orçamentária e Financeira",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/gestao-orcamentaria-e-financeira",
+      "workloadHours": 20,
+      "languageCode": "pt",
+      "certifierSlug": "tribunal-de-contas-da-uniao",
+      "certifierName": "Tribunal de Contas da União"
+    },
+    {
+      "externalId": "258",
+      "expectedVersion": 1,
+      "title": "Planejamento Governamental",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/planejamento-governamental",
+      "workloadHours": 20,
+      "languageCode": "pt",
+      "certifierSlug": "tribunal-de-contas-da-uniao",
+      "certifierName": "Tribunal de Contas da União"
+    },
+    {
+      "externalId": "278",
+      "expectedVersion": 1,
+      "title": "Controles na Administração Pública",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/controles-na-administracao-publica",
+      "workloadHours": 30,
+      "languageCode": "pt",
+      "certifierSlug": "tribunal-de-contas-da-uniao",
+      "certifierName": "Tribunal de Contas da União"
+    },
+    {
+      "externalId": "280",
+      "expectedVersion": 1,
+      "title": "Controle Exercido por Conselhos de Assistência Social",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/controle-exercido-por-conselhos-de-assistencia-social",
+      "workloadHours": 30,
+      "languageCode": "pt",
+      "certifierSlug": "tribunal-de-contas-da-uniao",
+      "certifierName": "Tribunal de Contas da União"
+    },
+    {
+      "externalId": "281",
+      "expectedVersion": 1,
+      "title": "Estruturas de Gestão Pública",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/estruturas-de-gestao-publica",
+      "workloadHours": 30,
+      "languageCode": "pt",
+      "certifierSlug": "tribunal-de-contas-da-uniao",
+      "certifierName": "Tribunal de Contas da União"
+    },
+    {
+      "externalId": "318",
+      "expectedVersion": 1,
+      "title": "Inteligência Emocional",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/inteligencia-emocional",
+      "workloadHours": 50,
+      "languageCode": "pt",
+      "certifierSlug": "enap",
+      "certifierName": "Enap - Escola Nacional de Administração Pública"
+    },
+    {
+      "externalId": "627",
+      "expectedVersion": 1,
+      "title": "Inteligencia Emocional",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/inteligencia-emocional-2",
+      "workloadHours": 50,
+      "languageCode": "es",
+      "certifierSlug": "enap",
+      "certifierName": "Enap - Escola Nacional de Administração Pública"
+    },
+    {
+      "externalId": "664",
+      "expectedVersion": 1,
+      "title": "Métodos e Ferramentas para Inovação em Políticas Públicas",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/metodos-e-ferramentas-para-inovacao-em-politicas-publicas",
+      "workloadHours": 25,
+      "languageCode": "pt",
+      "certifierSlug": "enap",
+      "certifierName": "Enap - Escola Nacional de Administração Pública"
+    },
+    {
+      "externalId": "956",
+      "expectedVersion": 1,
+      "title": "Inovando na Gestão de Projetos",
+      "officialUrl": "https://www.escolavirtual.gov.br/cursos/inovando-na-gestao-de-projetos",
+      "workloadHours": 25,
+      "languageCode": "pt",
+      "certifierSlug": "enap",
+      "certifierName": "Enap - Escola Nacional de Administração Pública"
+    }
+  ]
+}

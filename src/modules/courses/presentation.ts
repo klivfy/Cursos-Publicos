@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { admissionLabel, registrationStatus, validOfficialUrl } from "./rules";
-export const snapshotSchema = z.object({
+import { admissionLabel, publicationIssues, registrationStatus } from "./rules";
+
+const optionalDate = z.iso.datetime({ offset: true }).nullable().optional();
+const snapshotSchema = z.object({
   id: z.string(),
   slug: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string(),
   institutionId: z.string(),
+  sourceId: z.string(),
   knowledgeArea: z.string(),
   modality: z.enum(["ONLINE", "IN_PERSON", "HYBRID"]),
   free: z.literal(true),
@@ -22,23 +25,47 @@ export const snapshotSchema = z.object({
     "UNCONFIRMED",
   ]),
   continuousEnrollment: z.boolean(),
-  registrationEnd: z.string().nullable(),
-  registrationStart: z.string().nullable().optional(),
-  workloadHours: z.number().nullable(),
+  registrationEnd: z.iso.datetime({ offset: true }).nullable(),
+  registrationStart: optionalDate,
+  courseStart: optionalDate,
+  courseEnd: optionalDate,
+  workloadHours: z.number().int().min(1).max(10000).nullable(),
   certificate: z.boolean().nullable(),
+  certificateFree: z.boolean().nullable().optional(),
   minimumEducation: z.string().nullable(),
   courseAssessmentType: z.string(),
   certificateRequirements: z.string().nullable(),
   stateCode: z.string().nullable(),
   city: z.string().nullable(),
-  officialUrl: z.url().refine(validOfficialUrl),
+  officialUrl: z.string(),
   evidenceExcerpt: z.string(),
   evidenceLocation: z.string().nullable(),
-  verifiedAt: z.string(),
+  verifiedAt: z.iso.datetime({ offset: true }),
   demo: z.boolean(),
   description: z.string().default(""),
   summary: z.string().default(""),
 });
+
+const asDate = (value?: string | null) => (value ? new Date(value) : null);
+
+export function readPublishedSnapshot(value: unknown) {
+  const parsed = snapshotSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const c = parsed.data;
+  const issues = publicationIssues(
+    {
+      ...c,
+      editorialStatus: "PUBLISHED",
+      verifiedAt: asDate(c.verifiedAt),
+      registrationStart: asDate(c.registrationStart),
+      registrationEnd: asDate(c.registrationEnd),
+      courseStart: asDate(c.courseStart),
+      courseEnd: asDate(c.courseEnd),
+    },
+    { requireFreeCertificate: c.certificateFree !== undefined },
+  );
+  return issues.length ? null : c;
+}
 export type PublishedRow = {
   publishedData: unknown;
   institution: string;
@@ -47,7 +74,8 @@ export type PublishedRow = {
   source: string;
 };
 export function present(row: PublishedRow, now = new Date()) {
-  const c = snapshotSchema.parse(row.publishedData);
+  const c = readPublishedSnapshot(row.publishedData);
+  if (!c) return null;
   const status = registrationStatus(
     {
       ...c,
@@ -96,6 +124,7 @@ export function present(row: PublishedRow, now = new Date()) {
     status: statuses[status],
     entry: admissionLabel(c),
     certificate: c.certificate,
+    certificateFree: c.certificateFree ?? null,
     hours: c.workloadHours,
     education: c.minimumEducation || "Não informada",
     assessment: c.courseAssessmentType,

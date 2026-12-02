@@ -1,7 +1,10 @@
+import { comparePublication, detailPublicationFields, formatComparisonValue } from "../../../../src/modules/editorial/comparison";
+import { editorialStatusLabels, formatDateTime } from "../../../../src/modules/editorial/labels";
 import { requireAdmin } from "../../../../src/modules/authentication/context";
 import { editorialDetail } from "../../../../src/modules/editorial/queries";
-import { publicationErrors } from "../../../../src/modules/courses/rules";
+import { publicationIssues } from "../../../../src/modules/courses/rules";
 import { ActionForm } from "../../components";
+import { evidenceFields, languageLabels, readReviewEvidence } from "../../../../src/modules/editorial/evidence";
 const labels: Record<string, string> = {
   review: "Enviar para aprovação",
   discard: "Descartar rascunho e manter publicação",
@@ -11,14 +14,27 @@ const labels: Record<string, string> = {
   reject: "Rejeitar",
   outdated: "Marcar desatualizado",
 };
+const historyLabels: Record<string, string> = {
+  ...labels,
+  edit: "Rascunho editado",
+  CREATED: "Rascunho cadastrado",
+  CRITICAL: "Alteração essencial na fonte",
+  NON_CRITICAL: "Alteração complementar na fonte",
+  COURSE_CLOSED: "Inscrições encerradas na fonte",
+  COURSE_REOPENED: "Inscrições reabertas na fonte",
+  "batch-revert": "Decisão revertida",
+};
+const historyOrigins: Record<string, string> = { EDITORIAL: "Revisão editorial", IMPORT: "Importação" };
+
 export default async function Course({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { user, csrf } = await requireAdmin();
-  const { course: c, raw } = await editorialDetail((await params).id);
-  const pending = publicationErrors({ ...c, editorialStatus: "APPROVED" });
+  const { course: c, raw, institutions } = await editorialDetail((await params).id);
+  const evidence = readReviewEvidence(c.reviewEvidence);
+  const pending = publicationIssues(c, { requireApproval: false });
   const fields = (
     <>
       <input type="hidden" name="csrf" value={csrf} />
@@ -26,12 +42,7 @@ export default async function Course({
       <input type="hidden" name="version" value={c.version} />
     </>
   );
-  const previous =
-    c.publishedData &&
-    typeof c.publishedData === "object" &&
-    !Array.isArray(c.publishedData)
-      ? c.publishedData
-      : {};
+  const differences = comparePublication(c, detailPublicationFields);
   return (
     <>
       <p>
@@ -39,7 +50,7 @@ export default async function Course({
       </p>
       <h1>{c.title}</h1>
       <p>
-        {c.editorialStatus} · versão {c.version}
+        {editorialStatusLabels[c.editorialStatus]} · versão {c.version}
         {c.demo ? " · Dados demonstrativos" : ""}
       </p>
       <section className="panel">
@@ -51,6 +62,27 @@ export default async function Course({
         <ActionForm action="/api/admin/course/">
           {fields}
           <input type="hidden" name="action" value="edit" />
+          <label>
+            Instituição ofertante
+            <select name="offeringInstitutionId" defaultValue={c.offeringInstitutionId || ""}>
+              <option value="">A confirmar</option>
+              {institutions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <label>
+            Instituição certificadora
+            <select name="certifyingInstitutionId" defaultValue={c.certifyingInstitutionId || ""}>
+              <option value="">A confirmar</option>
+              {institutions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <label>
+            Idioma
+            <select name="languageCode" defaultValue={c.languageCode || ""}>
+              <option value="">A confirmar</option>
+              {Object.entries(languageLabels).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            </select>
+          </label>
           <label>
             Título
             <input
@@ -176,13 +208,14 @@ export default async function Course({
             </select>
           </label>
           <label>
-            Evidência do ingresso
+            Evidência da oferta
             <textarea
               name="evidenceExcerpt"
               defaultValue={c.evidenceExcerpt || ""}
               maxLength={1500}
             />
           </label>
+          <p>Registre o que a fonte confirma sobre gratuidade, ingresso, certificado e custo da emissão.</p>
           <label>
             Localização da evidência
             <input
@@ -214,6 +247,14 @@ export default async function Course({
             <select name="certificate" defaultValue={String(c.certificate)}>
               <option value="true">Sim</option>
               <option value="false">Não</option>
+              <option value="null">A confirmar</option>
+            </select>
+          </label>
+          <label>
+            Emissão do certificado
+            <select name="certificateFree" defaultValue={String(c.certificateFree)}>
+              <option value="true">Gratuita</option>
+              <option value="false">Paga</option>
               <option value="null">A confirmar</option>
             </select>
           </label>
@@ -276,8 +317,8 @@ export default async function Course({
             <>
               <p>Complete o rascunho antes de aprovar.</p>
               <ul>
-                {pending.map((issue) => (
-                  <li key={issue}>{issue}</li>
+                {pending.map(({ field, message }) => (
+                  <li key={field}>{message}</li>
                 ))}
               </ul>
             </>
@@ -313,35 +354,47 @@ export default async function Course({
           <button className="btn">Registrar decisão</button>
         </ActionForm>
       </section>
-      <section className="panel spaced">
-        <h2>Comparação com a publicação</h2>
-        <dl className="table">
-          {[
-            "title",
-            "free",
-            "admissionMethod",
-            "admissionAssessment",
-            "lottery",
-            "modality",
-            "registrationEnd",
-            "officialUrl",
-            "evidenceExcerpt",
-          ].map((key) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>
-                <strong>Publicado</strong>
-                <p>{String(previous[key] ?? "Ainda não publicado")}</p>
-                <strong>Rascunho</strong>
-                <p>{String(c[key as keyof typeof c] ?? "Não informado")}</p>
-              </dd>
-            </div>
-          ))}
-        </dl>
+      <section className="panel spaced" aria-labelledby="publication-comparison">
+        <h2 id="publication-comparison">Comparação com a publicação</h2>
+        {differences === null ? <p>O curso ainda não tem uma versão publicada para comparar.</p>
+          : differences.length ? <>
+            {c.archivedAt && <p>Comparação com a última versão, hoje arquivada.</p>}
+            <ul className="publication-differences" role="list">
+              {differences.map(({ key, label, published, draft }) => (
+                <li key={key}>
+                  <h3>{label}</h3>
+                  <dl>
+                    <div><dt>Última publicação</dt><dd>{formatComparisonValue(key, published)}</dd></div>
+                    <div><dt>Rascunho</dt><dd>{formatComparisonValue(key, draft)}</dd></div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          </> : <p>O rascunho coincide com a última publicação nos campos comparados.</p>}
       </section>
       <section className="panel spaced">
         <h2>Fonte e conteúdo original</h2>
         <p>{c.source.name}</p>
+        <dl>
+          <dt>Plataforma</dt><dd>{c.source.platformName ?? "A confirmar"}</dd>
+          <dt>Instituição no catálogo</dt><dd>{c.institution.name}</dd>
+          <dt>Instituição ofertante</dt><dd>{c.offeringInstitution?.name ?? "A confirmar"}</dd>
+          <dt>Instituição certificadora</dt><dd>{c.certifyingInstitution?.name ?? "A confirmar"}</dd>
+        </dl>
+        {evidence.length > 0 && (
+          <section aria-labelledby="review-evidence">
+            <h3 id="review-evidence">Evidências por atributo</h3>
+            <ul>
+              {evidence.map(({ fields, url, excerpt, checkedOn }, index) => (
+                <li key={index}>
+                  <p><strong>{fields.map((field) => evidenceFields[field]).join(", ")}</strong></p>
+                  <p>{excerpt}</p>
+                  <p><a href={url} target="_blank" rel="noopener noreferrer">Consultar fonte da evidência</a> · <time dateTime={checkedOn}>{checkedOn.split("-").reverse().join("/")}</time></p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {c.officialUrl?.startsWith("https://") && (
           <a href={c.officialUrl} target="_blank" rel="noopener noreferrer">
             Abrir fonte oficial em outra aba
@@ -359,11 +412,11 @@ export default async function Course({
         {c.changes.map((change) => (
           <details key={change.id}>
             <summary>
-              {change.changeType} · {change.createdAt.toISOString()}
+              {historyLabels[change.changeType] ?? "Atualização"} · {formatDateTime(change.createdAt)}
             </summary>
             <p>{change.reason}</p>
             <p>
-              Autor {change.changedByUserId || "Sistema"} · {change.origin}
+              Autor {change.changedByUserId || "Sistema"} · {historyOrigins[change.origin] ?? "Sistema"}
             </p>
             <pre>
               {JSON.stringify(

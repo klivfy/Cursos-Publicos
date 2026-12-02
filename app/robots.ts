@@ -5,7 +5,7 @@ export default function robots() {
       {
         userAgent: "*",
         disallow:
-          process.env.APP_ENV === "production" ? ["/admin/", "/api/"] : ["/"],
+          process.env.APP_ENV === "production" ? ["/admin/", "/api/", "/conta/"] : ["/"],
       },
     ],
   };

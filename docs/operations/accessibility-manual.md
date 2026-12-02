@@ -10,6 +10,9 @@ Execute a mesma versão em NVDA com Firefox ou Chrome no Windows, VoiceOver com 
 | Favorito e relato | A mudança de estado e a confirmação são anunciadas. Erros apontam para o campo e a ação corretiva. |
 | Alerta | Campos, consentimento, confirmação local e cancelamento são compreensíveis na ordem de navegação. |
 | Painel | Login, fila, comparação de versões e ações editoriais são operáveis com teclado. Rótulos e estados são anunciados. |
+| Indicadores e auditoria | Cada indicador informa o total e abre a lista filtrada. A fila anuncia o total e mantém os filtros na paginação. Na comparação, o leitor distingue a última publicação do rascunho. Os filtros de auditoria e o link de download têm nomes claros. |
+| Operações em massa | A busca e a paginação levam o foco ao título dos resultados. A contagem é anunciada ao selecionar um curso, trocar de página e escolher todos os resultados. A prévia recebe foco ao abrir. Após confirmar, o foco passa à situação do lote. Atualizações de progresso são anunciadas sem mover o foco. O leitor permite encontrar motivos por curso e os links de exportação. |
+| Área da conta | O leitor anuncia a página atual e encontra o link de salto. No perfil, o erro de áreas leva ao campo e o salvamento é anunciado. Em segurança, a troca de contato leva ao título da confirmação e a revogação anuncia o resultado. Em privacidade, o download e o protocolo de exclusão são anunciados, e a confirmação é operável por teclado. |
 
 Capture falhas com os passos e o resultado esperado. Use dados demonstrativos. Corrija primeiro problemas que impeçam encontrar, compreender, enviar ou revisar uma informação. A execução manual com leitores de tela permanece pendente.
 

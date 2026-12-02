@@ -19,7 +19,7 @@
     "db:generate": "prisma generate",
     "create-admin": "node --env-file-if-exists=.env --import tsx scripts/create-admin.ts",
     "test:domain": "node --env-file-if-exists=.env --import tsx --test tests/domain.test.ts tests/duplicates.test.ts tests/evg-catalog.test.ts tests/labels.test.ts tests/gate.test.ts",
-    "test:integration": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/persistence.test.ts tests/mvp.integration.test.ts tests/public-recovery.integration.test.ts tests/rls.integration.test.ts tests/evg-production.integration.test.ts",
+    "test:integration": "node --env-file-if-exists=.env --import tsx --test --test-concurrency=1 tests/persistence.test.ts tests/mvp.integration.test.ts tests/public-recovery.integration.test.ts tests/public-profile.integration.test.ts tests/admin-password.integration.test.ts tests/rls.integration.test.ts tests/evg-production.integration.test.ts tests/editorial-batches.integration.test.ts",
     "start": "next start",
     "import:fixtures": "node --env-file-if-exists=.env --import tsx scripts/import.ts",
     "import:source": "node --env-file-if-exists=.env --import tsx scripts/import.ts",
@@ -28,7 +28,11 @@
     "maintenance:expire": "node --env-file-if-exists=.env --import tsx scripts/cleanup.ts",
     "db:rehearse-restore": "node scripts/rehearse-backup.mjs",
     "maintenance:retention-preview": "node --env-file-if-exists=.env --import tsx scripts/retention-preview.ts",
+    "editorial:diagnose": "node --env-file-if-exists=.env --import tsx scripts/editorial-diagnose.ts",
+    "editorial:review-evg-pilot": "node --env-file-if-exists=.env --import tsx scripts/review-evg-pilot.ts",
+    "editorial:run-batches": "node --env-file-if-exists=.env --import tsx scripts/run-editorial-batches.ts",
     "staging:check": "node scripts/check-staging.mjs",
+    "db:explain-editorial": "node --env-file-if-exists=.env --import tsx scripts/explain-editorial.ts",
     "smoke:check": "node scripts/smoke.mjs"
   },
   "dependencies": {

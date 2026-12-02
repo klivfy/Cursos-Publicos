@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { database } from "../src/lib/database";
 import { digest } from "../src/lib/security";
+import type { User } from "@supabase/supabase-js";
+import { createSupabaseAccountSession } from "../src/modules/public-account/supabase";
 import {
   register,
   confirm,
@@ -84,6 +86,54 @@ test("recuperação usa um único link vigente e revoga as sessões do titular",
     else process.env.LOCAL_MAIL_DIR = previousDir;
     await rm(dir, { recursive: true, force: true });
     await db.publicAccount.deleteMany({ where: { email } });
+    await db.$disconnect();
+  }
+});
+
+test("Supabase preserva o ID vinculado e não incorpora contas antigas pelo contato", async () => {
+  assert.equal(process.env.APP_ENV, "test");
+  assert.ok(new URL(process.env.DATABASE_URL!).pathname.endsWith("_test"));
+  const db = database();
+  const existingEmail = randomUUID() + "@example.test";
+  const newEmail = randomUUID() + "@example.test";
+  const provider = {
+    id: randomUUID(),
+    email: existingEmail,
+    email_confirmed_at: new Date().toISOString(),
+    app_metadata: {},
+    user_metadata: {},
+    aud: "authenticated",
+    created_at: new Date().toISOString(),
+  } satisfies User;
+  const proof = (user = provider) => ({ user, sessionHash: digest(randomUUID()), signInAt: Date.now(), observedAt: Date.now() });
+  try {
+    await db.publicAccount.create({
+      data: { email: existingEmail, emailVerifiedAt: new Date(), passwordHash: "credencial-sintetica" },
+    });
+    await assert.rejects(createSupabaseAccountSession(proof(), undefined, "email"), /Já existe/);
+    assert.equal((await db.publicAccount.findUnique({ where: { email: existingEmail } }))?.supabaseUserId, null);
+
+    const first = await createSupabaseAccountSession(proof({ ...provider, email: newEmail }), undefined, "email");
+    const account = await session(first);
+    assert.equal(account?.email, newEmail);
+    const second = await createSupabaseAccountSession(proof({ ...provider, email: newEmail }), first, "email");
+    assert.equal((await session(second))?.id, account?.id);
+    assert.equal(await session(first), null);
+    await assert.rejects(createSupabaseAccountSession(proof(), undefined, "email"), /Já existe/);
+
+    const dir = await mkdtemp(join(tmpdir(), "conta-supabase-sem-senha-"));
+    const previousDir = process.env.LOCAL_MAIL_DIR;
+    process.env.LOCAL_MAIL_DIR = dir;
+    try {
+      await requestReset({ email: newEmail });
+      assert.deepEqual(await readdir(dir), []);
+    } finally {
+      if (previousDir === undefined) delete process.env.LOCAL_MAIL_DIR;
+      else process.env.LOCAL_MAIL_DIR = previousDir;
+      await rm(dir, { recursive: true, force: true });
+    }
+  } finally {
+    await db.publicAccount.deleteMany({ where: { email: { in: [existingEmail, newEmail] } } });
     await db.$disconnect();
   }
 });

@@ -1,3 +1,8 @@
+import type { EditorialStatus } from "@prisma/client";
+import { editorialStatusLabels } from "../../../src/modules/editorial/labels";
+import { blockerFilter, blockerLabels } from "../../../src/modules/editorial/queue";
+import { adminPage, editorialScope, editorialScopeOptions, filterValue } from "../../../src/modules/editorial/scope";
+import { ListPagination, ResultCount, ScopeFields } from "../list-controls";
 import { requireAdmin } from "../../../src/modules/authentication/context";
 import { editorialCourses } from "../../../src/modules/editorial/queries";
 import { listManualReviewSources } from "../../../src/modules/sources/service";
@@ -5,18 +10,26 @@ import { ActionForm } from "../components";
 export default async function Courses({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; p?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { csrf } = await requireAdmin();
+  const { csrf, user } = await requireAdmin();
   const params = await searchParams;
-  const page = Number(params.p) || 1;
-  const [courses, manualSources] = await Promise.all([
-    editorialCourses(params.q || "", params.status || "", page),
+  const page = adminPage(params.p);
+  const scope = editorialScope(params);
+  const q = filterValue(params.q);
+  const state = filterValue(params.status);
+  const status = Object.hasOwn(editorialStatusLabels, state) ? state as EditorialStatus : undefined;
+  const published = params.publicacao === "vigente";
+  const blocker = blockerFilter(filterValue(params.bloqueio));
+  const [courses, manualSources, options] = await Promise.all([
+    editorialCourses(scope, q, status, published, blocker, page),
     listManualReviewSources(),
+    editorialScopeOptions(),
   ]);
   return (
     <>
       <h1>Cursos</h1>
+      {user.role !== "OPERATOR" && <p><a className="outline" href="/admin/lotes/">Operações em massa</a></p>}
       {manualSources.length > 0 && (
         <details className="panel spaced">
           <summary>Cadastrar rascunho</summary>
@@ -69,62 +82,48 @@ export default async function Courses({
           </ActionForm>
         </details>
       )}
-      <form className="formgrid">
-        <label>
-          Buscar curso
-          <input name="q" defaultValue={params.q} />
+      <form className="formgrid panel spaced">
+        <label>Buscar curso
+          <input name="q" defaultValue={q} maxLength={100} />
         </label>
-        <label>
-          Situação editorial
-          <select name="status" defaultValue={params.status || ""}>
-            {[
-              "",
-              "IMPORTED",
-              "IN_REVIEW",
-              "APPROVED",
-              "PUBLISHED",
-              "OUTDATED",
-              "REJECTED",
-              "ARCHIVED",
-            ].map((s) => (
-              <option key={s} value={s}>
-                {s || "Todas"}
-              </option>
-            ))}
+        <label>Situação editorial
+          <select name="status" defaultValue={status ?? ""}>
+            <option value="">Todas as situações</option>
+            {Object.entries(editorialStatusLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
           </select>
         </label>
-        <button className="btn">Buscar</button>
+        <ScopeFields scope={scope} options={options} />
+        <label>Bloqueio para publicação
+          <select name="bloqueio" defaultValue={blocker ?? ""}>
+            <option value="">Todos os cursos</option>
+            {Object.entries(blockerLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" name="publicacao" value="vigente" defaultChecked={published} />
+          Somente com publicação vigente
+        </label>
+        <div className="controls full">
+          <button className="btn">Buscar</button>
+          <a href="/admin/cursos/">Limpar filtros</a>
+        </div>
       </form>
+      <ResultCount count={courses.total} singular="curso encontrado" plural="cursos encontrados" />
       <div className="admin-list">
-        {courses.map((c) => (
-          <article className="panel" key={c.id}>
-            <h2>
-              <a href={"/admin/cursos/" + c.id + "/"}>{c.title}</a>
-            </h2>
-            <p>
-              {c.institution.name} · {c.editorialStatus}
-              {c.demo ? " · Demonstração" : ""}
+        {courses.rows.map((course) => (
+          <article className="panel" key={course.id}>
+            <h2><a href={`/admin/cursos/${course.id}/`}>{course.title}</a></h2>
+            <p>{course.institution.name} · {course.source.name} · {editorialStatusLabels[course.editorialStatus]}
+              {course.demo && " · Demonstração"}
+              {course.publishedAt && !course.archivedAt && " · Publicação vigente"}
             </p>
+            {course.issues.length > 0 && <ul>{course.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
           </article>
         ))}
       </div>
-      {!courses.length && <p>Nenhum curso encontrado.</p>}
-      <nav className="pagination" aria-label="Paginação">
-        {page > 1 && (
-          <a
-            href={"?" + new URLSearchParams({ ...params, p: String(page - 1) })}
-          >
-            Anterior
-          </a>
-        )}
-        {courses.length === 30 && (
-          <a
-            href={"?" + new URLSearchParams({ ...params, p: String(page + 1) })}
-          >
-            Próxima
-          </a>
-        )}
-      </nav>
+      {!courses.rows.length && <p>Nenhum curso encontrado nesta página.</p>}
+      <ListPagination path="/admin/cursos/" total={courses.total} page={page}
+        params={{ ...scope, q, status, bloqueio: blocker, publicacao: published ? "vigente" : undefined }} />
     </>
   );
 }

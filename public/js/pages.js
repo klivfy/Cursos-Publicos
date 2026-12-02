@@ -13,12 +13,11 @@ import { alerts, contact } from "./forms.js";
 import { klivfy, institutionalEmailLink, supportLink } from "./klivfy.js";
 
 export const catalogIndependentPages = [
-  "como-funciona",
   "para-instituicoes",
   "termos",
   "acessibilidade",
 ];
-export const steps = `<div class="steps">${[
+export const catalogSteps = [
   [
     "compass",
     "Encontre",
@@ -30,7 +29,8 @@ export const steps = `<div class="steps">${[
     "Inscreva-se",
     "Acesse o portal oficial da instituição para fazer a inscrição.",
   ],
-]
+];
+export const steps = `<div class="steps">${catalogSteps
   .map(
     ([i, t, p]) => `<article>${icon(i, 25)}<h3>${t}</h3><p>${p}</p></article>`,
   )
@@ -109,12 +109,6 @@ export function editorial(
   } = {},
 ) {
   const content = {
-    "como-funciona": [
-      "Como funciona",
-      "<h2>Da busca à inscrição</h2>" +
-        steps +
-        `<h2>Quais cursos entram no catálogo?</h2><p>Cursos gratuitos de instituições públicas, sem vestibular, prova classificatória, análise curricular ou entrevista para ingresso.</p><div class="steps"><article><h3>Sem seleção</h3><p>A inscrição segue os requisitos informados. Em algumas turmas, vale a ordem de inscrição.</p></article><article><h3>Seleção por sorteio</h3><p>Quando as vagas são limitadas, um sorteio define quem participa.</p></article></div><h2>Ingresso e avaliação</h2><p>Ingresso é a forma de entrar na turma. Exercícios, provas finais e frequência são critérios aplicados durante o curso e podem ser exigidos para o certificado.</p><h2>Gratuidade e verificação</h2><p>Um curso gratuito não cobra matrícula nem mensalidade. Confira na fonte os requisitos para materiais e certificado. Os detalhes mostram a última verificação e um trecho de evidência ilustrativo.</p><p>Datas e regras podem mudar. Consulte o portal oficial e use “Reportar informação incorreta” nos detalhes para indicar uma divergência.</p>`,
-    ],
     "para-instituicoes": [
       "Para instituições",
       `<p class="lead">Ajude as pessoas a encontrar informações claras sobre os cursos da sua instituição.</p><h2>Dados que ajudam quem procura</h2><p>Informe título, edital ou página oficial, modalidade, prazos, localidade, requisitos, certificado e forma de ingresso. A atualização desses campos evita deslocamentos e inscrições fora do prazo.</p><h2>Correções e colaboração</h2><p>Indique o curso e o endereço da fonte oficial. Quando a opção estiver disponível, use o botão “Reportar informação incorreta” na ficha do curso.</p>

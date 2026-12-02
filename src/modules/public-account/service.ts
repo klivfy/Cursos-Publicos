@@ -160,7 +160,8 @@ export async function requestReset(input: unknown) {
   const issued = await db.$transaction(async (tx) => {
     const [account] = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM "PublicAccount" WHERE email = ${email}
-      AND "emailVerifiedAt" IS NOT NULL AND "disabledAt" IS NULL FOR UPDATE`;
+      AND "emailVerifiedAt" IS NOT NULL AND "passwordHash" IS NOT NULL
+      AND "disabledAt" IS NULL FOR UPDATE`;
     if (!account) return false;
     const purpose = "RESET_PASSWORD" as const;
     const dates = {
@@ -219,6 +220,7 @@ export async function resetPassword(input: unknown) {
       where: {
         id: accountId,
         emailVerifiedAt: { not: null },
+        passwordHash: { not: null },
         disabledAt: null,
       },
       data: { passwordHash },
@@ -259,6 +261,7 @@ export async function login(input: unknown, previous?: string) {
       !current ||
       current.disabledAt ||
       !current.emailVerifiedAt ||
+      current.email !== data.email ||
       current.passwordHash !== account.passwordHash
     )
       throw new AppError(401, "E-mail ou senha incorretos.");

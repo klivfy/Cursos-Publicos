@@ -3,6 +3,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { demoConsentVersion } from "../public/js/privacy.js";
 import { mkdirSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
 test.setTimeout(30000);
 async function login(page, email = process.env.E2E_EMAIL) {
   await page.goto("/admin/login/");
@@ -13,6 +15,62 @@ async function login(page, email = process.env.E2E_EMAIL) {
     page.getByRole("heading", { name: "Painel editorial" }),
   ).toBeVisible();
 }
+test("recuperação administrativa por link e troca autenticada no painel", async ({ page, browser, baseURL }) => {
+  const email = randomUUID() + "@example.test";
+  const original = randomUUID();
+  const recovered = randomUUID();
+  const changed = randomUUID();
+  await login(page);
+  await page.goto("/admin/usuarios/novo/");
+  await page.getByLabel("Nome").fill("Operador de recuperação");
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha inicial").fill(original);
+  await page.getByRole("button", { name: "Criar acesso" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Usuário administrativo criado" })).toBeVisible();
+
+  const other = await browser.newContext({ baseURL });
+  const owner = await other.newPage();
+  async function enter(password) {
+    await owner.goto("/admin/login/");
+    await owner.getByLabel("E-mail").fill(email);
+    await owner.getByLabel("Senha", { exact: true }).fill(password);
+    await owner.getByRole("button", { name: "Entrar" }).click();
+    await expect(owner).toHaveURL(/\/admin\/$/);
+  }
+  try {
+    await owner.goto("/admin/login/");
+    await owner.getByRole("link", { name: "Esqueci minha senha" }).click();
+    await owner.getByLabel("E-mail administrativo").fill(email);
+    await owner.getByRole("button", { name: "Solicitar link" }).click();
+    await expect(owner.getByRole("status")).toContainText("enviaremos");
+    const dir = process.env.LOCAL_MAIL_DIR || ".local-mail";
+    let resetUrl;
+    for (const entry of await readdir(dir)) {
+      const mail = JSON.parse(await readFile(join(dir, entry), "utf8"));
+      if (mail.to === email && mail.subject.startsWith("Redefina sua senha administrativa")) {
+        resetUrl = mail.text.split(" ").at(-1);
+        break;
+      }
+    }
+    expect(resetUrl).toBeDefined();
+    const resetPage = await owner.goto(resetUrl);
+    expect(resetPage.headers()["referrer-policy"]).toBe("no-referrer");
+    await owner.getByLabel("Nova senha").fill(recovered);
+    await owner.getByRole("button", { name: "Salvar nova senha" }).click();
+    await expect(owner.getByText("Senha atualizada. Entre com a nova senha.")).toBeVisible();
+    await enter(recovered);
+    await expect(owner.getByRole("navigation", { name: "Administração" })
+      .getByRole("link", { name: /Lotes|Auditoria|Privacidade|Usuários/ })).toHaveCount(0);
+    await owner.getByRole("link", { name: "Segurança", exact: true }).click();
+    await owner.getByLabel("Senha atual").fill(recovered);
+    await owner.getByLabel("Nova senha").fill(changed);
+    await owner.getByRole("button", { name: "Salvar nova senha" }).click();
+    await expect(owner).toHaveURL(/\/admin\/login\/\?senha=atualizada$/);
+    await enter(changed);
+  } finally {
+    await other.close();
+  }
+});
 test("autorização HTTP, sessão e proteção de formulários", async ({
   page,
   request,
@@ -160,7 +218,7 @@ test("editor revisa, aprova, publica e consulta histórico", async ({
   await expect(page.locator("h1")).toHaveText(
     "Introdução à programação com Python",
   );
-  await expect(page.getByText(/IN_REVIEW · versão/)).toBeVisible();
+  await expect(page.getByText(/Em revisão · versão/)).toBeVisible();
   for (const action of ["approve", "publish"]) {
     const form = page;
     await form
@@ -174,7 +232,7 @@ test("editor revisa, aprova, publica e consulta histórico", async ({
     await expect(
       page.getByText(
         new RegExp(
-          (action === "approve" ? "APPROVED" : "PUBLISHED") + " · versão",
+          (action === "approve" ? "Aprovado" : "Publicado") + " · versão",
         ),
       ),
     ).toBeVisible();
@@ -206,11 +264,11 @@ test("painel executa fixture autorizada e mostra ImportRun", async ({
     section.getByRole("button", { name: "Executar coleta" }).click(),
   ]);
   await expect(
-    section.locator("summary").filter({ hasText: "SUCCEEDED" }).first(),
+    section.locator("summary").filter({ hasText: "Concluída" }).first(),
   ).toBeVisible();
   await section
     .locator("summary")
-    .filter({ hasText: "SUCCEEDED" })
+    .filter({ hasText: "Concluída" })
     .first()
     .click();
   await expect(
@@ -256,7 +314,7 @@ test("cadastro manual preserva evidência e mantém o curso em revisão", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     fields.title,
   );
-  await expect(page.getByText(/IN_REVIEW · versão 1/)).toBeVisible();
+  await expect(page.getByText(/Em revisão · versão 1/)).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Conferência para publicação" }),
   ).toContainText("Gratuidade não confirmada");
@@ -264,7 +322,7 @@ test("cadastro manual preserva evidência e mantém o curso em revisão", async 
   await expect(
     page.getByText(fields.observation, { exact: false }),
   ).toBeVisible();
-  await page.getByText(/^CREATED · /).click();
+  await page.getByText(/^Rascunho cadastrado · /).click();
   await expect(
     page.getByText("Registro manual enviado para revisão."),
   ).toBeVisible();
@@ -329,7 +387,7 @@ test("rascunho incompleto acessível, bloqueio, publicação e arquivamento", as
   });
   await expect(check.getByText("Gratuidade não confirmada")).toBeVisible();
   await expect(
-    check.getByText("Evidência e verificação obrigatórias"),
+    check.getByText("Informe o trecho de evidência da oferta"),
   ).toBeVisible();
   await expect(
     page.getByRole("combobox", { name: "Modalidade", exact: true }),
@@ -341,7 +399,7 @@ test("rascunho incompleto acessível, bloqueio, publicação e arquivamento", as
     .getByLabel("Justificativa", { exact: true })
     .fill("Salvar sem inventar dados que ainda não foram verificados");
   await page.getByRole("button", { name: "Salvar rascunho" }).click();
-  await expect(page.getByText(/IN_REVIEW · versão 2/)).toBeVisible();
+  await expect(page.getByText(/Em revisão · versão 2/)).toBeVisible();
   await expect(
     page.getByRole("combobox", { name: "Modalidade", exact: true }),
   ).toHaveValue("");
@@ -360,7 +418,7 @@ test("rascunho incompleto acessível, bloqueio, publicação e arquivamento", as
   await decision("approve");
   await expect(
     page.getByRole("status").filter({ hasText: "Gratuidade não confirmada" }),
-  ).toContainText("Evidência e verificação obrigatórias");
+  ).toContainText("Informe uma data de verificação válida e não futura");
   await expect(check.getByRole("heading")).toHaveText(
     "Conferência para publicação",
   );
@@ -387,9 +445,11 @@ test("rascunho incompleto acessível, bloqueio, publicação e arquivamento", as
     .getByRole("combobox", { name: "Fluxo contínuo", exact: true })
     .selectOption("true");
   await page
-    .getByLabel("Evidência do ingresso")
+    .getByLabel("Evidência da oferta")
     .fill("Exemplo de inscrição direta, fictício e usado apenas no teste.");
   await page.getByLabel("Verificado em (UTC)").fill("2026-11-27T11:00");
+  await page.getByRole("combobox", { name: "Certificado", exact: true }).selectOption("true");
+  await page.getByLabel("Emissão do certificado").selectOption("true");
   await page
     .getByLabel("Justificativa", { exact: true })
     .fill("Completar os critérios sintéticos");
@@ -400,12 +460,91 @@ test("rascunho incompleto acessível, bloqueio, publicação e arquivamento", as
 
   const path = "/api/courses/oferta-e2e-revisao-progressiva/";
   await decision("approve");
-  await expect(page.getByText(/APPROVED · versão/)).toBeVisible();
+  await expect(page.getByText(/Aprovado · versão/)).toBeVisible();
   expect((await page.request.get(path)).status()).toBe(404);
   await decision("publish");
-  await expect(page.getByText(/PUBLISHED · versão/)).toBeVisible();
+  await expect(page.getByText(/Publicado · versão/)).toBeVisible();
   expect((await page.request.get(path)).status()).toBe(200);
   await decision("archive");
-  await expect(page.getByText(/ARCHIVED · versão/)).toBeVisible();
+  await expect(page.getByText(/Arquivado · versão/)).toBeVisible();
   expect((await page.request.get(path)).status()).toBe(404);
+});
+
+test("painel por instituição e fonte reconcilia indicadores, bloqueios, comparação e auditoria", async ({ page, browser, baseURL, request }) => {
+  test.setTimeout(65000);
+  await page.setViewportSize({ width: 320, height: 760 });
+  const exportPath = "/api/admin/auditoria/exportar/";
+  expect((await request.get(exportPath)).status()).toBe(401);
+  await login(page);
+  await page.locator('select[name="instituicao"]').selectOption({ label: "Instituição de teste do painel" });
+  await page.locator('select[name="fonte"]').selectOption({ label: "Fonte de teste do painel" });
+  await page.getByRole("button", { name: "Filtrar indicadores" }).press("Enter");
+  await expect(page).toHaveURL(/instituicao=.*fonte=/);
+  const scopedDashboard = page.url();
+  let reference;
+  for (const [indicator, label, count] of [
+    ["Publicados", "curso encontrado", 1],
+    ["Em revisão", "cursos encontrados", 35],
+    ["Desatualizados", "cursos encontrados", 0],
+    ["Cursos com bloqueios", "cursos encontrados", 34],
+    ["Fontes com falha", "fonte encontrada", 1],
+    ["Relatos novos", "relato encontrado", 1],
+    ["Possíveis duplicatas", "sugestão encontrada", 1],
+  ]) {
+    await page.getByRole("link", { name: indicator + ": " + count, exact: true }).press("Enter");
+    await expect(page.getByText(count + " " + label, { exact: true })).toBeVisible();
+    if (indicator === "Publicados") {
+      const course = page.getByRole("link", { name: "Publicação do painel", exact: true });
+      reference = (await course.getAttribute("href")).split("/")[3];
+      await course.click();
+      const comparison = page.getByRole("region", { name: "Comparação com a publicação" });
+      await expect(comparison.getByText("Resumo publicado do teste.")).toBeVisible();
+      await expect(comparison.getByText("Resumo em revisão do teste.")).toBeVisible();
+    }
+    if (indicator === "Cursos com bloqueios") {
+      await page.locator('select[name="bloqueio"]').selectOption("certificado");
+      await page.getByRole("button", { name: "Buscar", exact: true }).press("Enter");
+      await expect(page.getByText("34 cursos encontrados", { exact: true })).toBeVisible();
+      await page.getByRole("link", { name: "Próxima página" }).press("Enter");
+      await expect(page.getByText("Página 2 de 2")).toBeVisible();
+      await expect(page.getByText("34 cursos encontrados", { exact: true })).toBeVisible();
+      await expect(page.locator(".admin-list article")).toHaveCount(4);
+    }
+    await page.goto(scopedDashboard);
+  }
+
+  await page.getByRole("link", { name: "Auditoria", exact: true }).press("Enter");
+  await page.locator('select[name="acao"]').selectOption("edit");
+  await page.locator('select[name="entidade"]').selectOption("Course");
+  await page.getByLabel("Referência técnica").fill(reference);
+  await page.getByRole("button", { name: "Buscar eventos" }).press("Enter");
+  await expect(page.getByText("33 eventos encontrados", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Próxima página" }).press("Enter");
+  await expect(page.locator(".audit-results li")).toHaveCount(3);
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await expect(page.locator("main")).not.toContainText("metadado privado de teste");
+  const exportLink = await page.getByRole("link", { name: "Baixar CSV da auditoria" }).getAttribute("href");
+  const file = await page.request.get(exportLink);
+  expect(file.status()).toBe(200);
+  expect(file.headers()["cache-control"]).toContain("no-store");
+  const body = await file.text();
+  expect(body.trim().split("\r\n")).toHaveLength(34);
+  expect(body).toContain("Rascunho editado");
+  expect(body).not.toContain(reference);
+  expect(body).not.toMatch(/privado@example.test|metadado privado de teste/);
+
+  const editor = await browser.newContext({ baseURL });
+  try {
+    const other = await editor.newPage();
+    await login(other, process.env.E2E_EDITOR_EMAIL);
+    const nav = other.getByRole("navigation", { name: "Administração" });
+    await expect(nav.getByRole("link", { name: "Lotes" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: /Auditoria|Privacidade|Usuários/ })).toHaveCount(0);
+    await other.goto("/admin/auditoria/");
+    await expect(other.getByText("A auditoria é restrita à administração.")).toBeVisible();
+    expect((await other.request.get(exportLink)).status()).toBe(403);
+  } finally {
+    await editor.close();
+  }
 });

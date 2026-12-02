@@ -1,3 +1,5 @@
+import { adminPageSize, scopeSources, type EditorialScope } from "../editorial/scope";
+import { failedSource } from "../editorial/queries";
 import { z } from "zod";
 import { database } from "../../lib/database";
 import { evgSourceKey, evgExportUrl } from "../../connectors/real/evg-catalog";
@@ -77,12 +79,19 @@ export async function updateSource(actorId: string, input: unknown) {
   });
 }
 
-export async function listSources() {
-  return database().source.findMany({
-    include: { runs: { orderBy: { startedAt: "desc" }, take: 10 } },
-    orderBy: { name: "asc" },
-    take: 100,
-  });
+export async function listSources(scope: EditorialScope, failed: boolean, page: number) {
+  const db = database();
+  const where = { ...scopeSources(scope), ...(failed && failedSource) };
+  const [total, rows] = await db.$transaction([
+    db.source.count({ where }),
+    db.source.findMany({
+      where,
+      include: { runs: { orderBy: [{ startedAt: "desc" }, { id: "desc" }], take: 10 } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      skip: (page - 1) * adminPageSize, take: adminPageSize,
+    }),
+  ], { isolationLevel: "RepeatableRead" });
+  return { total, rows };
 }
 export async function createSource(actorId: string, input: unknown) {
   const data = z

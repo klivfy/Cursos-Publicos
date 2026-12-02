@@ -1,4 +1,5 @@
 import { accountMailMode } from "../../src/modules/public-account/mail";
+import { configuredSupabase } from "../../src/lib/supabase/config";
 import Script from "next/script";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -30,7 +31,6 @@ const sections = [
   "cursos",
   "favoritos",
   "alertas",
-  "como-funciona",
   "para-instituicoes",
   "privacidade",
   "acessibilidade",
@@ -124,7 +124,7 @@ export default async function Page({ params, searchParams }: Props) {
               body,
               environment,
               channels.supportEnabled,
-              accountMailMode() !== null,
+              accountMailMode() !== null || configuredSupabase() !== null,
             ),
           ),
         }}

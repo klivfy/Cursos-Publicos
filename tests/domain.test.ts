@@ -4,6 +4,7 @@ import {
   admissionLabel,
   registrationStatus,
   publicationErrors,
+  publicationIssues,
   type Eligibility,
 } from "../src/modules/courses/rules";
 const course: Eligibility = {
@@ -15,6 +16,9 @@ const course: Eligibility = {
   admissionMethod: "NONE",
   admissionAssessment: false,
   lottery: false,
+  certificate: true,
+  certificateFree: true,
+  demo: false,
   evidenceExcerpt: "Exemplo",
   verifiedAt: new Date("2026-11-26Z"),
   sourceId: "test",
@@ -46,8 +50,24 @@ test("publicação exige gratuidade, evidência e aprovação", () => {
     { editorialStatus: "IN_REVIEW" },
     { officialUrl: "javascript:alert(1)" },
     { admissionMethod: "TEST" as const },
+    { certificate: null },
+    { certificateFree: null },
+    { certificateFree: false },
   ])
     assert.ok(publicationErrors({ ...course, ...patch }).length);
+});
+test("a conferência identifica o campo pendente antes da decisão editorial", () => {
+  const draft = { ...course, editorialStatus: "IN_REVIEW", certificateFree: false };
+  assert.deepEqual(
+    publicationIssues(draft, { requireApproval: false }).map(({ field }) => field),
+    ["certificateFee"],
+  );
+  assert.deepEqual(
+    publicationIssues({ ...course, verifiedAt: new Date("2026-12-02Z") }, {
+      now: new Date("2026-12-01Z"),
+    }).map(({ field }) => field),
+    ["verifiedAt"],
+  );
 });
 test("últimas 48 horas e encerramento usam relógio explícito", () => {
   const row = {

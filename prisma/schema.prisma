@@ -59,6 +59,31 @@ enum Role {
   ADMIN
 }
 
+enum EditorialBatchAction {
+  APPROVE
+  PUBLISH
+  REVERT
+}
+
+enum EditorialBatchStatus {
+  PREVIEW
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+  CANCELLED
+}
+
+enum EditorialBatchItemStatus {
+  PENDING
+  BLOCKED
+  SUCCEEDED
+  CONFLICT
+  FAILED
+  CANCELLED
+}
+
 model Institution {
   id           String       @id @default(cuid())
   name         String
@@ -72,6 +97,8 @@ model Institution {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   courses      Course[]
+  offeredCourses   Course[] @relation("CourseOfferer")
+  certifiedCourses Course[] @relation("CourseCertifier")
   sources      Source[]
 
   @@index([name])
@@ -83,6 +110,7 @@ model Source {
   id                    String            @id @default(cuid())
   key                   String            @unique
   name                  String
+  platformName          String?
   institutionId         String?
   institution           Institution?      @relation(fields: [institutionId], references: [id])
   type                  String
@@ -109,6 +137,10 @@ model Course {
   id                      String             @id @default(cuid())
   institutionId           String
   institution             Institution        @relation(fields: [institutionId], references: [id])
+  offeringInstitutionId   String?
+  offeringInstitution     Institution?       @relation("CourseOfferer", fields: [offeringInstitutionId], references: [id], onDelete: Restrict)
+  certifyingInstitutionId String?
+  certifyingInstitution   Institution?       @relation("CourseCertifier", fields: [certifyingInstitutionId], references: [id], onDelete: Restrict)
   sourceId                String
   source                  Source             @relation(fields: [sourceId], references: [id])
   externalId              String
@@ -117,6 +149,7 @@ model Course {
   summary                 String             @default("")
   description             String             @default("")
   knowledgeArea           String
+  languageCode            String?
   courseType              String             @default("Livre")
   modality                Modality?
   free                    Boolean?
@@ -135,6 +168,7 @@ model Course {
   lottery                 Boolean            @default(false)
   courseAssessmentType    String             @default("UNKNOWN")
   certificate             Boolean?
+  certificateFree         Boolean?
   certificateRequirements String?
   prerequisites           String?
   accessibilityInfo       String?
@@ -144,6 +178,7 @@ model Course {
   canonicalUrl            String?
   evidenceExcerpt         String?
   evidenceLocation        String?
+  reviewEvidence          Json               @default("[]")
   confidenceScore         Int                @default(0)
   collectedAt             DateTime           @default(now())
   verifiedAt              DateTime?
@@ -162,8 +197,11 @@ model Course {
   reports                 UserReport[]
   duplicatesFirst         DuplicateCandidate[] @relation("DuplicateFirst")
   duplicatesSecond        DuplicateCandidate[] @relation("DuplicateSecond")
+  editorialBatchItems     EditorialBatchItem[]
 
   @@unique([sourceId, externalId])
+  @@index([offeringInstitutionId, editorialStatus])
+  @@index([certifyingInstitutionId, editorialStatus])
   @@index([editorialStatus, registrationStatus])
   @@index([modality, knowledgeArea])
   @@index([admissionMethod, certificate])
@@ -251,6 +289,65 @@ model AdministrativeUser {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   sessions     Session[]
+  passwordReset AdministrativePasswordReset?
+  editorialBatches EditorialBatch[]
+}
+
+model EditorialBatch {
+  id              String               @id @default(cuid())
+  action          EditorialBatchAction
+  status          EditorialBatchStatus @default(PREVIEW)
+  requestedById   String
+  requestedBy     AdministrativeUser   @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  selection       Json
+  originalBatchId String?
+  originalBatch   EditorialBatch?      @relation("EditorialBatchReversal", fields: [originalBatchId], references: [id], onDelete: Restrict)
+  reversals       EditorialBatch[]     @relation("EditorialBatchReversal")
+  reason          String?
+  stopReason      String?
+  createdAt       DateTime             @default(now())
+  expiresAt       DateTime
+  confirmedAt     DateTime?
+  finishedAt      DateTime?
+  availableAt     DateTime             @default(now())
+  leaseToken      String?
+  leaseUntil      DateTime?
+  items           EditorialBatchItem[]
+
+  @@index([status, availableAt, id])
+  @@index([status, leaseUntil, id])
+  @@index([requestedById, createdAt])
+  @@index([originalBatchId])
+}
+
+model EditorialBatchItem {
+  batchId         String
+  batch           EditorialBatch           @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  courseId        String
+  course          Course                   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  title           String
+  slug            String
+  expectedVersion Int
+  status          EditorialBatchItemStatus @default(PENDING)
+  attempts        Int                      @default(0)
+  availableAt     DateTime                 @default(now())
+  issues          Json                     @default("[]")
+  resultVersion   Int?
+  previousState   Json?
+
+  @@id([batchId, courseId])
+  @@index([batchId, status, availableAt, courseId])
+  @@index([courseId])
+}
+
+model AdministrativePasswordReset {
+  userId    String             @id
+  user      AdministrativeUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String             @unique @db.Char(64)
+  createdAt DateTime           @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 model Session {
@@ -327,6 +424,16 @@ enum AccountTokenPurpose {
   RESET_PASSWORD
 }
 
+enum PublicAccountContactChannel {
+  EMAIL
+  PHONE
+}
+
+enum PublicAccountPrivacyKind {
+  EXPORT
+  DELETE
+}
+
 model PublicAccount {
   id              String               @id @default(cuid())
   email           String?              @unique @db.VarChar(254)
@@ -341,17 +448,58 @@ model PublicAccount {
   favorites       PublicAccountFavorite[]
   sessions        PublicAccountSession[]
   tokens          PublicAccountToken[]
+  alertPreferences Json?
+  providerGrants   PublicAccountProviderGrant[]
+  contactChange    PublicAccountContactChange?
+  privacyRequests  PublicAccountPrivacyRequest[]
 }
 
 model PublicAccountSession {
   tokenHash String        @id @db.Char(64)
+  id        String        @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   accountId String
   account   PublicAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   createdAt DateTime      @default(now())
   expiresAt DateTime
+  providerGrantHash String? @db.Char(64)
+  contactChange PublicAccountContactChange?
 
   @@index([accountId])
   @@index([expiresAt])
+}
+
+model PublicAccountProviderGrant {
+  sessionHash String @id @db.Char(64)
+  accountId String
+  account PublicAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([accountId])
+  @@index([expiresAt])
+}
+
+model PublicAccountContactChange {
+  accountId String @id
+  account PublicAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  sessionId String @unique @db.Uuid
+  session PublicAccountSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  channel PublicAccountContactChannel
+  destination String @db.VarChar(254)
+  challengeHash String? @db.Char(64)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model PublicAccountPrivacyRequest {
+  id String @id @default(cuid())
+  accountId String
+  account PublicAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  kind PublicAccountPrivacyKind
+  createdAt DateTime @default(now())
+
+  @@unique([accountId, kind])
+  @@index([createdAt])
 }
 
 model PublicAccountToken {

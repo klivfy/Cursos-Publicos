@@ -32,3 +32,9 @@ Ensaio em 30/11/2026 com servidor e cliente PostgreSQL 16.15, sobre o esquema at
 A restauração preservou o RLS exatamente: 4 de 18 tabelas com RLS na origem e 4 de 18 no destino. As 4 são as tabelas de conta, porque só as migrations `202611290001` e `202611290002` executam `ENABLE ROW LEVEL SECURITY`. As outras 14 ficam sem RLS num banco criado apenas pelas migrations. Em produção elas têm RLS porque o Supabase o habilita em tabelas novas, algo que este ensaio não reproduz. Se um ambiente for criado fora do Supabase e expuser uma API direta ao banco, habilite o RLS nessas tabelas ou aplique uma migration explícita. Os papéis `anon`, `authenticated` e `service_role` não existem no PostgreSQL local, então a ausência de grants para eles não foi verificada aqui.
 
 Depois deste ensaio, a migration `202611300002_rls_application_tables` habilitou o RLS nas outras 13 tabelas de aplicação e retirou as permissões da API. Num banco criado pelas dez migrations, só `_prisma_migrations` fica sem RLS. O dump de um banco assim preserva o RLS, como mostrou este ensaio; já as permissões dos papéis da API não são restauradas com `--no-privileges`, o que é o desejado para estas tabelas.
+
+## Ensaio do Lote 10
+
+O comando também compara os indicadores de RLS, definições de índices, restrições e políticas. O ensaio local reproduziu 24 relações, 15 migrations, 1.418 cursos, RLS em 23 relações e 142 objetos de estrutura. O dump sintético ocupou 171.330 bytes. A cópia foi usada para subir a aplicação em modo de homologação e conferir as rotas públicas e autenticadas.
+
+A validação da infraestrutura remota inclui teste com as permissões reais dos papéis, TLS, política de retenção e restauração de uma cópia gerenciada em destino isolado. O ensaio local preserva a estrutura com os dados sintéticos e usa `--no-privileges` para aplicar separadamente as permissões do ambiente de destino.

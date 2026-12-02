@@ -2,13 +2,14 @@ import { z } from "zod";
 import { hash } from "@node-rs/argon2";
 import { database } from "../../lib/database";
 import { AppError, rateLimit } from "../../lib/security";
+import { adminHashOptions, adminPassword } from "./service";
 
 export async function createUser(actorId: string, input: unknown) {
   const data = z
     .object({
       name: z.string().trim().min(2).max(120),
       email: z.email().max(254).transform((value) => value.toLowerCase()),
-      password: z.string().min(14).max(128),
+      password: adminPassword,
       role: z.enum(["OPERATOR", "EDITOR", "ADMIN"]),
     })
     .strict()
@@ -20,12 +21,7 @@ export async function createUser(actorId: string, input: unknown) {
   await rateLimit("admin-user-create", actorId, 10);
   if (await db.administrativeUser.findUnique({ where: { email: data.email } }))
     throw new AppError(409, "Já existe um usuário com este e-mail.");
-  const passwordHash = await hash(data.password, {
-    algorithm: 2,
-    memoryCost: 19456,
-    timeCost: 2,
-    parallelism: 1,
-  });
+  const passwordHash = await hash(data.password, adminHashOptions);
   return db.$transaction(async (tx) => {
     const created = await tx.administrativeUser.create({
       data: {
@@ -78,6 +74,7 @@ export async function updateUser(actorId: string, input: unknown) {
       where: { id: data.id },
       data: { active: data.active, role: data.role },
     });
+    await tx.administrativePasswordReset.deleteMany({ where: { userId: data.id } });
     await tx.session.deleteMany({ where: { userId: data.id } });
     await tx.auditEvent.create({
       data: {

@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { database } from "../src/lib/database";
 import { seed } from "../scripts/seed";
-import { listPublished } from "../src/modules/courses/service";
+import { catalogQuery, listPublished, publishedDetail } from "../src/modules/courses/service";
 import { transition } from "../src/modules/editorial/service";
 test("seed idempotente, papéis, aprovação, snapshot, histórico e concorrência", async () => {
   if (process.env.APP_ENV !== "test")
@@ -61,6 +62,23 @@ test("seed idempotente, papéis, aprovação, snapshot, histórico e concorrênc
     const published = await db.course.findUniqueOrThrow({
       where: { id: base.id },
     });
+    const snapshot = published.publishedData as Prisma.JsonObject;
+    const { certificateFree, ...legacySnapshot } = snapshot;
+    assert.equal(certificateFree, null);
+    const setSnapshot = (publishedData: Prisma.InputJsonObject) =>
+      db.course.update({ where: { id: base.id }, data: { publishedData } });
+    try {
+      await setSnapshot({ ...legacySnapshot, demo: false });
+      assert.equal((await publishedDetail(base.slug))?.slug, base.slug);
+      await setSnapshot({ ...snapshot, registrationEnd: "inválido", workloadHours: "99999999999" });
+      const query = new URLSearchParams({ q: "Python", sort: "hours", hours: "100" });
+      assert.ok(!(await catalogQuery(query)).items.some((course) => course.slug === base.slug));
+      assert.equal(await publishedDetail(base.slug), null);
+      await setSnapshot({ ...snapshot, verifiedAt: "inválido" });
+      assert.equal(await publishedDetail(base.slug), null);
+    } finally {
+      await setSnapshot(snapshot as Prisma.InputJsonObject);
+    }
     await transition(
       operator.id,
       base.id,

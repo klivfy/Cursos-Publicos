@@ -5,6 +5,7 @@ export type DuplicateCourse = {
   officialUrl?: string | null;
   institutionId: string;
   title: string;
+  languageCode?: string | null;
   workloadHours?: number | null;
   modality?: string | null;
   courseStart?: Date | null;
@@ -22,6 +23,8 @@ const words = (v: string) =>
       .filter(Boolean),
   );
 export function duplicateScore(a: DuplicateCourse, b: DuplicateCourse) {
+  if (a.languageCode && b.languageCode && a.languageCode !== b.languageCode)
+    return { score: 0, reasons: ["Idiomas distintos"] };
   const reasons: string[] = [];
   let score = 0;
   const add = (points: number, reason: string) => {

@@ -62,7 +62,8 @@ function runPostgres(command, args, connection) {
 
 async function relations(client) {
   const { rows } =
-    await client.query(`SELECT c.relname AS name, quote_ident(c.relname) AS identifier
+    await client.query(`SELECT c.relname AS name, quote_ident(c.relname) AS identifier,
+    c.relrowsecurity AS rls, c.relforcerowsecurity AS forced
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname = 'public' AND c.relkind IN ('r','p','v','m','f','S') ORDER BY c.relname`);
   return rows;
@@ -70,18 +71,32 @@ async function relations(client) {
 
 async function inventory(client) {
   const snapshot = new Map();
-  for (const { name, identifier } of await relations(client)) {
+  for (const { name, identifier, rls, forced } of await relations(client)) {
     const {
       rows: [row],
     } = await client.query(`SELECT count(*)::int AS count,
       md5(string_agg(fingerprint, '' ORDER BY fingerprint)) AS fingerprint
       FROM (SELECT md5(to_jsonb(r)::text) AS fingerprint FROM public.${identifier} r) fingerprints`);
-    snapshot.set(name, row);
+    snapshot.set(name, { ...row, rls, forced });
   }
   return snapshot;
 }
 
+async function schemaStructure(client) {
+  const { rows } = await client.query(`
+    SELECT 'constraint' AS kind, c.relname AS relation, x.conname AS name, pg_get_constraintdef(x.oid) AS definition
+    FROM pg_constraint x JOIN pg_class c ON c.oid = x.conrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public'
+    UNION ALL
+    SELECT 'index', tablename, indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
+    UNION ALL
+    SELECT 'policy', tablename, policyname, to_jsonb(p)::text FROM pg_policies p WHERE schemaname = 'public'
+    ORDER BY 1, 2, 3, 4`);
+  return rows;
+}
+
 async function rehearsal() {
+  const started = performance.now();
   if (process.env.APP_ENV !== "test")
     throw Error("Ensaio disponível somente com APP_ENV=test.");
   const source = testConnection(process.env.DATABASE_URL, "DATABASE_URL");
@@ -115,6 +130,7 @@ async function rehearsal() {
         "O destino exige um banco recém-criado, sem objetos de aplicação.",
       );
     const before = await inventory(original);
+    const beforeSchema = await schemaStructure(original);
     if (
       !before.get("_prisma_migrations")?.count ||
       !before.get("Course")?.count
@@ -122,12 +138,15 @@ async function rehearsal() {
       throw Error(
         "A origem de teste deve conter as migrations e cursos demonstrativos.",
       );
+    const dumpStarted = performance.now();
     await runPostgres(
       "pg_dump",
       ["--no-password", "--format=custom", "--file", dump],
       source,
     );
+    const dumpMs = Math.round(performance.now() - dumpStarted);
     await runPostgres("pg_restore", ["--list", dump], destination);
+    const restoreStarted = performance.now();
     await runPostgres(
       "pg_restore",
       [
@@ -141,26 +160,34 @@ async function rehearsal() {
       ],
       destination,
     );
+    const restoreMs = Math.round(performance.now() - restoreStarted);
     const after = await inventory(restored);
+    const afterSchema = await schemaStructure(restored);
     if (
       before.size !== after.size ||
       [...before].some(([name, row]) => {
         const copy = after.get(name);
         return (
-          copy?.count !== row.count || copy.fingerprint !== row.fingerprint
+          copy?.count !== row.count || copy.fingerprint !== row.fingerprint ||
+          copy.rls !== row.rls || copy.forced !== row.forced
         );
       })
     )
       throw Error(
         "A restauração diverge do conteúdo da origem. Mantenha a origem sem gravações durante o teste.",
       );
+    if (JSON.stringify(beforeSchema) !== JSON.stringify(afterSchema))
+      throw Error("A estrutura restaurada diverge em índices, restrições ou políticas.");
     console.log(
       JSON.stringify({
         result: "restauracao_conferida",
         tables: after.size,
         migrations: after.get("_prisma_migrations").count,
         courses: after.get("Course").count,
+        rlsRelations: [...after.values()].filter(({ rls }) => rls).length,
+        schemaObjects: afterSchema.length,
         bytes: (await stat(dump)).size,
+        dumpMs, restoreMs, durationMs: Math.round(performance.now() - started),
       }),
     );
   } finally {

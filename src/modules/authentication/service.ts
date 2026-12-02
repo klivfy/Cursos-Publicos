@@ -2,6 +2,7 @@ import { verify, hash } from "@node-rs/argon2";
 import { z } from "zod";
 import { database } from "../../lib/database";
 import { AppError, digest, token, rateLimit } from "../../lib/security";
+import type { Prisma } from "@prisma/client";
 export const sessionCookie = "cp_session";
 export const cookieOptions = {
   httpOnly: true,
@@ -21,6 +22,28 @@ const credentials = z
   })
   .strict();
 let dummy: Promise<string> | undefined;
+export const adminPassword = z.string().min(14).max(128);
+export const adminHashOptions = {
+  algorithm: 2 as const,
+  memoryCost: 19456,
+  timeCost: 2,
+  parallelism: 1,
+};
+
+export async function lockAdminCredentials(tx: Prisma.TransactionClient, id: string) {
+  const [current] = await tx.$queryRaw<{ active: boolean; passwordHash: string }[]>`
+    SELECT active, "passwordHash" FROM "AdministrativeUser" WHERE id = ${id} FOR UPDATE`;
+  return current;
+}
+
+export async function verifyAdminPassword(hashValue: string, password: string) {
+  try {
+    return await verify(hashValue, password);
+  } catch {
+    return false;
+  }
+}
+
 export async function authenticate(input: unknown, oldToken?: string) {
   const values = credentials.parse(input);
   await rateLimit("login-account", values.email, 8);
@@ -28,18 +51,8 @@ export async function authenticate(input: unknown, oldToken?: string) {
     user = await db.administrativeUser.findUnique({
       where: { email: values.email },
     });
-  const fallback = await (dummy ??= hash(token(), {
-    algorithm: 2,
-    memoryCost: 19456,
-    timeCost: 2,
-    parallelism: 1,
-  }));
-  let valid = false;
-  try {
-    valid = await verify(user?.passwordHash || fallback, values.password);
-  } catch {
-    valid = false;
-  }
+  const fallback = await (dummy ??= hash(token(), adminHashOptions));
+  const valid = await verifyAdminPassword(user?.passwordHash || fallback, values.password);
   if (!valid || !user?.active) {
     await db.auditEvent.create({
       data: { action: "LOGIN_FAILED", entityType: "Session" },
@@ -48,6 +61,9 @@ export async function authenticate(input: unknown, oldToken?: string) {
   }
   const value = token();
   await db.$transaction(async (tx) => {
+    const current = await lockAdminCredentials(tx, user.id);
+    if (!current?.active || current.passwordHash !== user.passwordHash)
+      throw new AppError(401, "E-mail ou senha incorretos.");
     if (oldToken)
       await tx.session.deleteMany({ where: { tokenHash: digest(oldToken) } });
     await tx.session.create({

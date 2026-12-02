@@ -307,6 +307,17 @@ test("segurança, importação e formulários com persistência real", async (t)
     let current = await db.course.findUniqueOrThrow({
       where: { id: course.id },
     });
+    const evidence = [{
+      fields: ["title"],
+      url: "https://example.test/curso",
+      excerpt: "Título da ficha sintética.",
+      checkedOn: "2026-11-26",
+    }];
+    await transition(admin.id, current.id, current.version, "edit", {
+      reviewEvidence: evidence,
+      evidenceLocation: "https://example.test/curso",
+    }, "Conferência sintética");
+    current = await db.course.findUniqueOrThrow({ where: { id: course.id } });
     await transition(
       admin.id,
       course.id,
@@ -337,6 +348,7 @@ test("segurança, importação e formulários com persistência real", async (t)
         return {
           ...value,
           free: false,
+          title: value.title + " modificado na fonte",
           contentHash: digest("changed" + value.contentHash),
         };
       },
@@ -357,6 +369,10 @@ test("segurança, importação e formulários com persistência real", async (t)
           where: { id: course.id },
         });
         assert.equal(draft.free, false);
+        assert.equal(draft.title, current.title);
+        assert.equal(draft.evidenceLocation, "https://example.test/curso");
+        assert.deepEqual(draft.reviewEvidence, evidence);
+        assert.ok(Array.isArray(draft.warnings) && draft.warnings.some((warning) => String(warning).includes("Fonte alterou Título")));
         assert.equal(draft.editorialStatus, "IN_REVIEW");
         assert.deepEqual(draft.publishedData, original);
         assert.ok(
