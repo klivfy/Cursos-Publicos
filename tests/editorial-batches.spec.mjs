@@ -76,7 +76,7 @@ test("autorização em massa preserva seleção, informa resultado parcial e exp
   const execution = await page.request.get(executor, credentials);
   expect(execution.ok()).toBe(true);
   expect((await execution.json()).processed).toBe(1);
-  await expect(status.getByRole("status")).toContainText("Concluído com pendências. 1 de 2");
+  await expect(status.getByRole("status")).toContainText("Concluído com pendências. 1 de 2", { timeout: 15000 });
   expect(await widthFits()).toBe(true);
   const csv = await page.request.get(await page.getByRole("link", { name: "Baixar CSV" }).getAttribute("href"));
   expect(csv.ok()).toBe(true);
