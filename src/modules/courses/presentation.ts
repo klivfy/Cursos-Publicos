@@ -139,7 +139,7 @@ export function present(row: PublishedRow, now = new Date()) {
           ? "Abre em " + date(c.registrationStart)
           : c.registrationEnd
             ? "Inscrições até " + date(c.registrationEnd)
-            : "Prazo a confirmar",
+            : status === "CLOSED" ? "Inscrições encerradas" : "Prazo a confirmar",
     description: c.description,
     summary: c.summary,
     evidence: c.evidenceExcerpt,

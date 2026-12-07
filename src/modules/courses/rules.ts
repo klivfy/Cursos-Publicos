@@ -139,13 +139,13 @@ export function registrationStatus(
   },
   now = new Date(),
 ): RegistrationStatus {
-  if (c.registrationStatus === "SUSPENDED") return "SUSPENDED";
-  if (c.continuousEnrollment) return "CONTINUOUS";
   if (
     c.registrationStatus === "CLOSED" ||
     (c.registrationEnd && c.registrationEnd <= now)
   )
     return "CLOSED";
+  if (c.registrationStatus === "SUSPENDED") return "SUSPENDED";
+  if (c.continuousEnrollment) return "CONTINUOUS";
   if (c.registrationStart && c.registrationStart > now) return "UPCOMING";
   if (
     c.registrationEnd &&

@@ -7,6 +7,6 @@ O painel compara lado a lado os campos essenciais, mostra JSON original e até 4
 
 Gratuidade, ingresso aceito, modalidade, evidência, URL HTTPS sem credenciais, instituição, fonte e verificação são obrigatórios. UNKNOWN e critérios classificatórios impedem publicação nesta versão, uma decisão mais conservadora que publicar informação incompleta.
 
-Nenhuma atualização de importação, inclusive descrição, é aplicada automaticamente ao snapshot.
+Nos conectores habilitados, a importação pode atualizar o snapshot após validação. Uma edição ou decisão editorial pode pausar a publicação automática do curso. Um administrador pode retomá-la para a próxima coleta, com justificativa e auditoria.
 
 O formulário aceita salvar um rascunho ainda sem URL, modalidade ou trecho de evidência. A seção **Conferência para publicação** apresenta os campos exigidos pelo mesmo conjunto de regras usado na aprovação. O estado inicial da modalidade é **A confirmar** até que um editor a selecione.

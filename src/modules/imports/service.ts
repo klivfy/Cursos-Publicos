@@ -4,11 +4,14 @@ import { AppError, digest, logEvent } from "../../lib/security";
 import type {
   CourseSourceConnector,
   NormalizedCourse,
+  SourceSnapshot,
 } from "../../connectors/core";
-import { FixtureConnector } from "../../connectors/fixtures/connector";
-import { PendingOfficialConnector } from "../../connectors/real/adapter";
+import { isSchedulable, sourceConnector } from "../../connectors/registry";
 import { duplicateScore } from "../duplicates/rules";
 import { evidenceFields, readReviewEvidence } from "../editorial/evidence";
+import { applyAutomaticPublication, type PublicationProjection } from "./automatic";
+import { inspectSnapshot, reconcileSnapshot } from "./lifecycle";
+import { nextCollection } from "./schedule-policy";
 const json = (value: unknown) =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 const critical = [
@@ -56,21 +59,25 @@ export async function importSource(
   key: string,
   dryRun = false,
   provided?: CourseSourceConnector,
+  scheduled?: { leaseId: string },
 ) {
   const db = database(),
     actor = await db.administrativeUser.findUnique({ where: { id: userId } });
   if (!actor?.active || actor.role !== "ADMIN")
     throw new AppError(403, "Somente administradores executam coletas.");
   const source = await db.source.findUniqueOrThrow({ where: { key } });
-  const connector: CourseSourceConnector =
-    provided ||
-    (source.type === "FIXTURE"
-      ? new FixtureConnector(key)
-      : new PendingOfficialConnector());
+  const connector = provided ?? sourceConnector(source);
   const context = { source, maxItems: 100 };
   const permission = await connector.canRun(context);
   const localFile =
     provided?.execution === "LOCAL_FILE" && source.type === "MANUAL";
+  const automatic = connector.automaticPublication === true &&
+    connector.sourceKey === source.key && !connector.execution &&
+    source.type !== "MANUAL" &&
+    (source.type !== "FIXTURE" || process.env.APP_ENV !== "production");
+  if (scheduled && (dryRun || !isSchedulable(source, connector) ||
+    source.collectionLeaseId !== scheduled.leaseId))
+    throw new AppError(409, "Agendamento da fonte expirou ou foi desativado.");
   if (
     !source.active ||
     (!source.collectionAllowed && !localFile) ||
@@ -120,24 +127,91 @@ export async function importSource(
             sourceId: source.id,
             connectorVersion: connector.version,
             status: "RUNNING",
-            metadata: { ...connector.metadata, dryRun, actorUserId: userId },
+            metadata: { ...connector.metadata, dryRun, actorUserId: userId, scheduled: !!scheduled },
           },
         });
         runId = run.id;
-        const items = await connector.collect(context);
+        let snapshot: SourceSnapshot | undefined;
+        if (scheduled && connector.collectSnapshot) {
+          const controller = new AbortController();
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            const deadline = new Promise<never>((_, reject) => {
+              timer = setTimeout(() => {
+                reject(new Error("Prazo da coleta esgotado."));
+                controller.abort();
+              }, 15_000);
+            });
+            snapshot = await Promise.race([
+              connector.collectSnapshot({ ...context, signal: controller.signal }),
+              deadline,
+            ]);
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+        const items = snapshot?.items ?? await connector.collect(context);
         if (items.length > context.maxItems)
           throw new AppError(422, "Limite de itens excedido.");
+        if ((snapshot?.withdrawals?.length ?? 0) > context.maxItems)
+          throw new AppError(422, "Limite de retiradas excedido.");
+        const observation = snapshot ? inspectSnapshot(snapshot) : null;
+        if (automatic) {
+          const lock = await tx.$queryRaw<{ locked: boolean }[]>
+            `SELECT pg_try_advisory_xact_lock(210707, 2) AS locked`;
+          if (!lock[0].locked)
+            throw new AppError(409, "Outra publicação automática está em andamento. Repita a coleta.");
+        }
+        const firstSeen = new Set<string>();
+        const repeated = new Set<string>();
+        for (const { externalId } of items) {
+          if (firstSeen.has(externalId)) repeated.add(externalId);
+          firstSeen.add(externalId);
+        }
+        const projection: PublicationProjection = { published: new Map(), slugs: new Set() };
+        const publicationBlocks: { externalId: string; reasons: string[] }[] = [];
+        const knownInstitutions = new Map<string, boolean>();
+        if (source.institutionId) knownInstitutions.set(source.institutionId, true);
         let created = 0,
           updated = 0,
           unchanged = 0,
           rejected = 0,
-          review = 0;
+          review = 0,
+          published = 0;
         for (const item of items) {
           let normalized: NormalizedCourse;
+          let rejectionReason = "Não foi possível normalizar o registro.";
           try {
             normalized = await connector.normalize(item, context);
+            if (automatic) {
+              if (!item.externalId.trim() || repeated.has(item.externalId) ||
+                normalized.externalId !== item.externalId || normalized.sourceId !== source.id ||
+                (source.type === "FIXTURE") !== (normalized.demo === true)) {
+                rejectionReason = "Identidade ausente, repetida ou incompatível com a fonte.";
+                throw new Error(rejectionReason);
+              }
+              if (observation?.conflicts.has(item.externalId)) {
+                rejectionReason = "A fonte informou retirada e oferta ativa para o mesmo curso.";
+                throw new Error(rejectionReason);
+              }
+              const institutions = [normalized.institutionId];
+              if (normalized.offeringInstitutionId != null) institutions.push(normalized.offeringInstitutionId);
+              if (normalized.certifyingInstitutionId != null) institutions.push(normalized.certifyingInstitutionId);
+              for (const id of institutions) {
+                if (id && !knownInstitutions.has(id)) {
+                  const institution = await tx.institution.findUnique({ where: { id }, select: { id: true } });
+                  knownInstitutions.set(id, institution !== null);
+                }
+                if (!id || !knownInstitutions.get(id)) {
+                  rejectionReason = "Instituição ausente ou não cadastrada.";
+                  throw new Error(rejectionReason);
+                }
+              }
+            }
           } catch {
             rejected++;
+            observation?.seen.delete(item.externalId);
+            if (automatic) publicationBlocks.push({ externalId: item.externalId, reasons: [rejectionReason] });
             if (!dryRun)
               await tx.rawSourceRecord.upsert({
                 where: {
@@ -168,17 +242,17 @@ export async function importSource(
               },
             },
           });
-          if (before?.contentHash === normalized.contentHash) {
+          if (!automatic && before?.contentHash === normalized.contentHash) {
             unchanged++;
             continue;
           }
-          if (dryRun) {
+          if (dryRun && !automatic) {
             before ? updated++ : created++;
             review++;
             continue;
           }
           const rawHash = digest(JSON.stringify(item.data));
-          await tx.rawSourceRecord.upsert({
+          if (!dryRun) await tx.rawSourceRecord.upsert({
             where: {
               sourceId_externalId_contentHash: {
                 sourceId: source.id,
@@ -196,6 +270,18 @@ export async function importSource(
               processingStatus: validation.valid ? "NORMALIZED" : "IN_REVIEW",
             },
           });
+          if (automatic) {
+            const outcome = await applyAutomaticPublication({
+              tx, before, normalized, validation, externalId: item.externalId,
+              runId: run.id, actorId: userId, sourceId: source.id, dryRun, projection,
+            });
+            if (outcome.changed) before ? updated++ : created++;
+            else unchanged++;
+            if (outcome.published) published++;
+            if (outcome.reasons.length)
+              publicationBlocks.push({ externalId: item.externalId, reasons: outcome.reasons });
+            continue;
+          }
           const reviewed = before ? readReviewEvidence(before.reviewEvidence) : [];
           const protectedFields = new Set(reviewed.flatMap(({ fields }) => fields));
           const sourceDifferences = [...protectedFields].filter((field) =>
@@ -291,38 +377,78 @@ export async function importSource(
             });
           }
         }
+        const now = new Date();
+        const fullRun = !rejected && !observation?.problems.length;
+        const lifecycle = observation
+          ? await reconcileSnapshot(tx, source, run.id, now, observation, fullRun)
+          : null;
+        const metrics = lifecycle && {
+          complete: fullRun,
+          itemsWithdrawn: lifecycle.withdrawn,
+          itemsAbsent: lifecycle.absent,
+          missingForReview: lifecycle.missingForReview,
+          countedAbsences: lifecycle.countAbsences,
+          problems: observation?.problems ?? [],
+        };
         const finished = await tx.importRun.update({
           where: { id: run.id },
           data: {
-            status: rejected
-              ? created + updated + unchanged
+            status: !fullRun
+              ? created + updated + unchanged + (lifecycle?.withdrawn ?? 0)
                 ? "PARTIALLY_SUCCEEDED"
                 : "FAILED"
               : "SUCCEEDED",
-            finishedAt: new Date(),
+            finishedAt: now,
             itemsFound: items.length,
             itemsCreated: created,
             itemsUpdated: updated,
             itemsUnchanged: unchanged,
             itemsRejected: rejected,
             itemsSentToReview: review,
+            itemsPublished: published,
+            itemsPublicationBlocked: publicationBlocks.length,
+            ...(automatic && { metadata: {
+              ...connector.metadata, dryRun, actorUserId: userId, automaticPublication: true,
+              scheduled: !!scheduled,
+              publicationBlocks,
+              ...(metrics && { collection: metrics }),
+            } }),
+            ...(observation?.problems.length && { errorMessage: observation.problems.join(" ") }),
           },
         });
-        await tx.source.update({
-          where: { id: source.id },
-          data: {
-            lastRunAt: new Date(),
-            ...(finished.status !== "FAILED"
-              ? { lastSuccessAt: new Date(), lastErrorMessage: null }
-              : {
-                  lastErrorAt: new Date(),
-                  lastErrorMessage: "Todos os itens foram rejeitados",
-                }),
-            nextRunAt: localFile
-              ? null
-              : new Date(Date.now() + source.collectionFrequency * 1000),
-          },
-        });
+        if (!dryRun) {
+          const schedule = scheduled ? nextCollection(
+            finished.status === "SUCCEEDED" ? "succeeded" :
+              finished.status === "PARTIALLY_SUCCEEDED" ? "partial" : "failed",
+            source,
+            now,
+          ) : localFile ? { nextRunAt: null } : {
+            nextRunAt: new Date(now.getTime() + source.collectionFrequency * 1000),
+          };
+          const sourceChange = await tx.source.updateMany({
+            where: {
+              id: source.id,
+              ...(scheduled && {
+                collectionLeaseId: scheduled.leaseId, collectionLeaseUntil: { gt: now },
+              }),
+              ...(automatic && { active: true, collectionAllowed: true, publicAccessConfirmed: true }),
+            },
+            data: {
+              lastRunAt: now,
+              ...((scheduled ? fullRun : finished.status !== "FAILED")
+                ? { lastSuccessAt: now, lastErrorMessage: null }
+                : {
+                    lastErrorAt: now,
+                    lastErrorMessage: finished.errorMessage ||
+                      (finished.status === "FAILED" ? "Todos os itens foram rejeitados" : "Parte dos itens foi rejeitada."),
+                  }),
+              ...(lifecycle?.countAbsences && { lastCompleteCollectionAt: now }),
+              ...schedule,
+            },
+          });
+          if (!sourceChange.count)
+            throw new AppError(409, "A autorização ou o agendamento da fonte mudou durante a coleta.");
+        }
         await tx.auditEvent.create({
           data: {
             actorUserId: userId,
@@ -333,6 +459,8 @@ export async function importSource(
               ...(connector.metadata ?? {}),
               sourceId: source.id,
               environment: process.env.APP_ENV || "development",
+              ...(automatic && { automaticPublication: true, published, publicationBlocked: publicationBlocks.length }),
+              ...(scheduled && { scheduled: true, itemsWithdrawn: lifecycle?.withdrawn ?? 0 }),
             },
           },
         });
@@ -344,6 +472,9 @@ export async function importSource(
       source: key,
       durationMs: Date.now() - started,
       items: result.itemsFound,
+      published: result.itemsPublished,
+      publicationBlocked: result.itemsPublicationBlocked,
+      rejected: result.itemsRejected,
     });
     return result;
   } catch (error) {
@@ -356,11 +487,11 @@ export async function importSource(
         finishedAt: new Date(),
         errorMessage:
           "Importação interrompida. Consulte o responsável técnico.",
-        metadata: { dryRun, attempt: runId || "not-started" },
+        metadata: { dryRun, scheduled: !!scheduled, attempt: runId || "not-started" },
       },
     });
-    await db.source.update({
-      where: { id: source.id },
+    if (!dryRun) await db.source.updateMany({
+      where: { id: source.id, ...(scheduled && { collectionLeaseId: scheduled.leaseId }) },
       data: {
         lastRunAt: new Date(),
         lastErrorAt: new Date(),

@@ -35,5 +35,5 @@ export const duplicateStatusLabels: Record<string, string> = {
 };
 
 export const reportStatusLabels: Record<string, string> = {
-  NEW: "Novo", IN_REVIEW: "Em revisão", RESOLVED: "Resolvido", DISMISSED: "Descartado",
+  NEW: "Novo", IN_REVIEW: "Em revisão", RESOLVED: "Resolvido", DISMISSED: "Improcedente",
 };

@@ -2,6 +2,7 @@ import { comparePublication, detailPublicationFields, formatComparisonValue } fr
 import { editorialStatusLabels, formatDateTime } from "../../../../src/modules/editorial/labels";
 import { requireAdmin } from "../../../../src/modules/authentication/context";
 import { editorialDetail } from "../../../../src/modules/editorial/queries";
+import { isCurrentAutomaticChange } from "../../../../src/modules/editorial/service";
 import { publicationIssues } from "../../../../src/modules/courses/rules";
 import { ActionForm } from "../../components";
 import { evidenceFields, languageLabels, readReviewEvidence } from "../../../../src/modules/editorial/evidence";
@@ -16,6 +17,7 @@ const labels: Record<string, string> = {
 };
 const historyLabels: Record<string, string> = {
   ...labels,
+  "close-registration": "Inscrições encerradas",
   edit: "Rascunho editado",
   CREATED: "Rascunho cadastrado",
   CRITICAL: "Alteração essencial na fonte",
@@ -23,6 +25,12 @@ const historyLabels: Record<string, string> = {
   COURSE_CLOSED: "Inscrições encerradas na fonte",
   COURSE_REOPENED: "Inscrições reabertas na fonte",
   "batch-revert": "Decisão revertida",
+  "resume-automatic": "Publicação automática retomada",
+  "revert-automatic": "Alteração automática revertida",
+  AUTO_PUBLISHED: "Publicado automaticamente",
+  AUTO_BLOCKED: "Publicação automática bloqueada",
+  AUTO_UPDATED: "Dados da coleta atualizados",
+  AUTO_WITHDRAWN: "Retirada confirmada pela fonte",
 };
 const historyOrigins: Record<string, string> = { EDITORIAL: "Revisão editorial", IMPORT: "Importação" };
 
@@ -53,6 +61,7 @@ export default async function Course({
         {editorialStatusLabels[c.editorialStatus]} · versão {c.version}
         {c.demo ? " · Dados demonstrativos" : ""}
       </p>
+      <p><a href={`/admin/relatos/?curso=${encodeURIComponent(c.id)}`}>Ver relatos deste curso</a></p>
       <section className="panel">
         <h2>Editar rascunho</h2>
         <p>
@@ -311,6 +320,12 @@ export default async function Course({
       </section>
       <section className="panel spaced">
         <h2>Decisão editorial</h2>
+        {c.missedCompleteCollections >= 2 && (
+          <p>Oferta ausente nas últimas {c.missedCompleteCollections} coletas completas consideradas.</p>
+        )}
+        {c.automaticPublicationPaused && (
+          <p>A publicação automática deste curso está pausada.</p>
+        )}
         <section aria-labelledby="publication-check">
           <h3 id="publication-check">Conferência para publicação</h3>
           {pending.length ? (
@@ -329,7 +344,7 @@ export default async function Course({
             </p>
           )}
         </section>
-        <ActionForm action="/api/admin/course/">
+        <ActionForm action="/api/admin/course/" waitForHydration>
           {fields}
           <label>
             Ação
@@ -341,6 +356,12 @@ export default async function Course({
                     {label}
                   </option>
                 ))}
+              {user.role === "ADMIN" && isCurrentAutomaticChange(c.changes[0], c.version) && (
+                <option value="revert-automatic">Reverter alteração automática no catálogo</option>
+              )}
+              {user.role === "ADMIN" && c.automaticPublicationPaused && (
+                <option value="resume-automatic">Retomar publicação automática na próxima coleta</option>
+              )}
             </select>
           </label>
           <label>

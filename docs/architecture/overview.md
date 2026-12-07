@@ -3,7 +3,7 @@ Next.js 15 App Router, React 19, TypeScript estrito e Prisma 6 sobre PostgreSQL 
 
 O frontend existente (verde, marfim, Inter local, ilustrações SVG e tokens) permanece. Os renderizadores HTML legados recebem DTOs escapados; não consultam Prisma. Páginas administrativas usam React e serviços com autorização no servidor.
 
-O catálogo lê exclusivamente Course.publishedData, ligado à instituição e à fonte. Course armazena o rascunho atual. A versão inteira verifica concorrência otimista. Importações preservam a publicação anterior e todas as alterações exigem revisão.
+O catálogo lê exclusivamente Course.publishedData, ligado à instituição e à fonte. Course armazena os dados atuais, com controle de versão. Uma importação de conector habilitado pode publicar automaticamente um snapshot validado. Se a validação bloquear a oferta, o catálogo preserva o último snapshot válido.
 
 PostgreSQL também mantém sessões opacas, limites de requisição, histórico e execuções. Não há Redis, serviço de busca, fila distribuída ou dependência externa obrigatória.
 

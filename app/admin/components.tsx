@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 export function ActionForm({
   action,
   children,
@@ -7,6 +7,7 @@ export function ActionForm({
   courseCreated = false,
   readLinkToken = false,
   redirect,
+  waitForHydration = false,
 }: {
   action: string;
   children: ReactNode;
@@ -14,9 +15,12 @@ export function ActionForm({
   courseCreated?: boolean;
   readLinkToken?: boolean;
   redirect?: string;
+  waitForHydration?: boolean;
 }) {
   const [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [ready, setReady] = useState(!waitForHydration);
+  useEffect(() => { setReady(true); }, []);
   const status = useRef<HTMLParagraphElement>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,7 +59,7 @@ export function ActionForm({
   }
   return (
     <form className="formgrid" method="post" action={action} onSubmit={submit}>
-      <fieldset disabled={busy} className="full admin-fields">
+      <fieldset disabled={!ready || busy} className="full admin-fields">
         {children}
       </fieldset>
       <p ref={status} tabIndex={-1} role="status" aria-live="polite" className="full">

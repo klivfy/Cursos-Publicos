@@ -78,6 +78,11 @@ test("busca, filtros, favoritos e relato", async ({ page }) => {
   await page
     .getByRole("button", { name: "Reportar informação incorreta" })
     .click();
+  const reason = page.getByLabel("Motivo do relato");
+  await page.getByRole("button", { name: "Enviar relato" }).click();
+  await expect(reason).toBeFocused();
+  await expect(page.locator(".formmsg:visible")).toContainText("Selecione o motivo");
+  await reason.selectOption({ label: "Informações contraditórias" });
   await page
     .getByLabel("Qual informação precisa de correção?")
     .fill("Conferir carga horária.");
@@ -85,6 +90,8 @@ test("busca, filtros, favoritos e relato", async ({ page }) => {
   await expect(page.locator(".formmsg:visible")).toContainText(
     "Relato enviado",
   );
+  await expect(page.getByLabel("Referência do relato")).toHaveValue(/^[a-z0-9]+$/);
+  await expect(page.getByRole("button", { name: "Enviar relato" })).toBeHidden();
   await page.keyboard.press("Escape");
   await page.locator(".favlink").click();
   await expect(page.locator(".course")).toHaveCount(1);

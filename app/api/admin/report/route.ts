@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireApiAdmin } from "../../../../src/modules/authentication/context";
 import { resolveReport } from "../../../../src/modules/reports/service";
 import {
+  AppError,
   jsonBody,
   requireOrigin,
   requireCsrf,
@@ -18,11 +19,17 @@ export async function POST(request: Request) {
         id: z.string(),
         status: z.string(),
         note: z.string(),
+        version: z.coerce.number().int().positive(),
+        courseVersion: z.coerce.number().int().positive(),
+        confirmed: z.literal("true").optional(),
       })
       .strict()
       .parse(await jsonBody(request));
-    requireCsrf(context.token, input.csrf);
-    return NextResponse.json(await resolveReport(context.user.id, input));
+    const { csrf, confirmed, ...decision } = input;
+    requireCsrf(context.token, csrf);
+    if ((decision.status === "EXPIRE_COURSE" || decision.status === "WITHDRAW_COURSE") && !confirmed)
+      throw new AppError(400, "Confirme a alteração no catálogo.");
+    return NextResponse.json(await resolveReport(context.user.id, decision));
   } catch (error) {
     return failure(error);
   }

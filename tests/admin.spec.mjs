@@ -15,6 +15,53 @@ async function login(page, email = process.env.E2E_EMAIL) {
     page.getByRole("heading", { name: "Painel editorial" }),
   ).toBeVisible();
 }
+test("localiza um relato, registra a decisão e remove texto com histórico", async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto("/cursos/introducao-a-programacao-com-python/");
+  await page.getByRole("button", { name: "Reportar informação incorreta" }).click();
+  await page.getByLabel("Motivo do relato").selectOption("CONTRADICTION");
+  const observation = "Relato para conferir no painel " + randomUUID();
+  await page.getByLabel(/Qual informação precisa de correção/).fill(observation);
+  await page.getByRole("button", { name: "Enviar relato" }).click();
+  const receipt = page.getByLabel("Referência do relato");
+  await expect(receipt).toHaveValue(/^[a-z0-9]+$/);
+  const reference = await receipt.inputValue();
+  await login(page);
+  await page.goto("/admin/relatos/");
+  await page.getByLabel("Referência do relato").fill(reference);
+  await page.locator('select[name="categoria"]').selectOption("CONTRADICTION");
+  await page.getByRole("button", { name: "Buscar relatos" }).click();
+  await expect(page.getByText("1 relato encontrado", { exact: true })).toBeVisible();
+  await page.getByRole("article").filter({ hasText: reference }).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Informações contraditórias" })).toBeVisible();
+  await expect(page.getByText(observation)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Consultar evidência" })).toBeVisible();
+  const treatment = page.locator("form").filter({ has: page.getByRole("button", { name: "Registrar decisão" }) });
+  await treatment.locator('select[name="status"]').selectOption("DISMISSED");
+  await treatment.getByLabel("Justificativa da decisão").fill("Dados conferidos com a página oficial.");
+  await page.getByRole("button", { name: "Registrar decisão" }).click();
+  await expect(page.getByText(/Novo → Improcedente/)).toBeVisible();
+  await expect(page.getByText("Dados conferidos com a página oficial.")).toBeVisible();
+
+  await page.goto("/admin/privacidade/");
+  await expect(page.getByRole("link", { name: /Revisar texto de relatos encerrados/ })).toBeVisible();
+  await page.getByRole("link", { name: /Revisar texto de relatos encerrados/ }).click();
+  await expect(page.getByLabel(/Somente relatos com texto/)).toBeChecked();
+  await expect(page.getByText(reference, { exact: false })).toHaveCount(0);
+
+  await page.goto("/admin/privacidade/");
+  await page.getByLabel("Referência do relato").fill(reference);
+  await page.getByRole("button", { name: "Localizar relato" }).click();
+  await expect(page.getByText("1 relato encontrado", { exact: true })).toBeVisible();
+  await page.getByRole("article").filter({ hasText: reference }).getByRole("link").click();
+  await page.getByText("Remover texto por privacidade", { exact: true }).click();
+  await page.getByLabel("Confirmo a remoção da mensagem e da resolução.").check();
+  await page.getByRole("button", { name: "Remover texto", exact: true }).click();
+  await expect(page.getByText("Texto removido por privacidade.", { exact: true })).toBeVisible();
+  await expect(page.getByText(observation)).toHaveCount(0);
+  await expect(page.getByText("Dados conferidos com a página oficial.")).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: "Texto removido por privacidade" })).toBeVisible();
+});
 test("recuperação administrativa por link e troca autenticada no painel", async ({ page, browser, baseURL }) => {
   const email = randomUUID() + "@example.test";
   const original = randomUUID();

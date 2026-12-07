@@ -69,9 +69,9 @@ function base(now: Date) {
  ),
  items AS (
    SELECT *, CASE
+     WHEN d->>'registrationStatus'='CLOSED' OR registration_end<=${now} THEN 'Encerrado'
      WHEN d->>'registrationStatus'='SUSPENDED' THEN 'Suspenso'
      WHEN d->>'continuousEnrollment'='true' THEN 'Fluxo contínuo'
-     WHEN d->>'registrationStatus'='CLOSED' OR registration_end<=${now} THEN 'Encerrado'
      WHEN registration_start>${now} THEN 'Abre em breve'
      WHEN registration_end<=${now}+INTERVAL '48 hours' THEN 'Últimas 48 horas'
      WHEN d->>'registrationStatus' IN ('OPEN','CLOSING_SOON') THEN 'Inscrições abertas'

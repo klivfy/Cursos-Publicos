@@ -18,3 +18,5 @@
 - [ ] Checklist de migrations e rollback aprovado pelo operador.
 
 Nenhum deploy de produção é automatizado.
+
+A liberação do fluxo automático segue o [roteiro por fonte](automatic-publication-release.md), que inclui o piloto, monitoramento e procedimentos de pausa e reversão.
