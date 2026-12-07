@@ -17,6 +17,7 @@ export async function POST(request: Request) {
     await rateLimit("report", requestIdentity(request), 20);
     return NextResponse.json(await createReport(await jsonBody(request)), {
       status: 201,
+      headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
     return failure(error);

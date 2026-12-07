@@ -26,6 +26,8 @@ const inputSchema = z
       "reject",
       "outdated",
       "discard",
+      "resume-automatic",
+      "revert-automatic",
     ]),
     reason: z.string().trim().min(1).max(500),
     confirmed: z.literal("true").optional(),

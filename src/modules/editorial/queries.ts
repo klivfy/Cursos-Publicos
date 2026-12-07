@@ -26,12 +26,13 @@ export async function overview(scope: EditorialScope) {
   }, snapshot);
 }
 
-export async function editorialCourses(scope: EditorialScope, q: string, status: EditorialStatus | undefined, published: boolean, blocker: string | undefined, page: number) {
+export async function editorialCourses(scope: EditorialScope, q: string, status: EditorialStatus | undefined, published: boolean, blocker: string | undefined, page: number, missing = false) {
   const where: Prisma.CourseWhereInput = {
     ...scopeCourses(scope),
     ...(q && { title: { contains: q, mode: "insensitive" } }),
     ...(status && { editorialStatus: status }),
-    ...(published && publishedCourse),
+    ...((published || missing) && publishedCourse),
+    ...(missing && { missedCompleteCollections: { gte: 2 } }),
   };
   const offset = (page - 1) * adminPageSize;
   return database().$transaction(async (tx) => {
@@ -57,7 +58,7 @@ export async function editorialDetail(id: string) {
       offeringInstitution: { select: { name: true } },
       certifyingInstitution: { select: { name: true } },
       source: true,
-      changes: { orderBy: { createdAt: "desc" }, take: 40 },
+      changes: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 40 },
     },
   });
   const raw = await db.rawSourceRecord.findMany({

@@ -9,6 +9,7 @@ import {
 import { listInstitutions } from "../../../src/modules/institutions/service";
 import { evgSourceKey } from "../../../src/connectors/real/evg-catalog";
 import { ActionForm } from "../components";
+import { isSchedulable } from "../../../src/connectors/registry";
 export default async function Sources({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { user, csrf } = await requireAdmin();
   const params = await searchParams;
@@ -78,7 +79,9 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
         <div className="controls full"><button className="btn">Filtrar fontes</button><a href="/admin/fontes/">Limpar filtros</a></div>
       </form>
       <ResultCount count={total} singular="fonte encontrada" plural="fontes encontradas" />
-      {sources.map((s) => (
+      {sources.map((s) => {
+        const scheduled = process.env.COLLECTION_WORKER_ENABLED === "true" && isSchedulable(s);
+        return (
         <section key={s.id} className="panel spaced">
           <h2>{s.name}</h2>
           <p>
@@ -96,15 +99,21 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
             <br />
             Última falha: {s.lastErrorAt ? formatDateTime(s.lastErrorAt) : "Nenhuma"}
             <br />
-            Próxima execução sugerida:{" "}
-            {s.nextRunAt ? formatDateTime(s.nextRunAt) : "Não agendada"}
+            Próxima coleta automática:{" "}
+            {scheduled ? (s.nextRunAt ? formatDateTime(s.nextRunAt) : "No próximo ciclo") : "Desabilitada"}
           </p>
           {s.lastErrorMessage && <p role="status">{s.lastErrorMessage}</p>}
+          {s.collectionFailures > 0 && <p>Falhas ou coletas parciais consecutivas: {s.collectionFailures}.</p>}
+          {s._count.courses > 0 && (
+            <p><a href={`/admin/cursos/?fonte=${encodeURIComponent(s.id)}&ausente=sim`}>
+              Conferir ofertas ausentes em pelo menos duas coletas completas ({s._count.courses})
+            </a></p>
+          )}
           {user.role === "ADMIN" && (
             <>
               <details>
                 <summary>Configurar fonte</summary>
-                <ActionForm action="/api/admin/source/">
+                <ActionForm action="/api/admin/source/" waitForHydration>
                   <input type="hidden" name="csrf" value={csrf} />
                   <input type="hidden" name="id" value={s.id} />
                   <label>
@@ -120,14 +129,15 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
                       name="collectionAllowed"
                       defaultValue={String(s.collectionAllowed)}
                     >
-                      <option value="true" disabled={s.type !== "FIXTURE"}>
+                      <option value="true" disabled={s.type !== "FIXTURE" &&
+                        !isSchedulable({ ...s, active: true, collectionAllowed: true })}>
                         Sim
                       </option>
                       <option value="false">Não</option>
                     </select>
                   </label>
                   <label>
-                    Intervalo sugerido em segundos
+                    Intervalo da coleta em segundos
                     <input
                       name="collectionFrequency"
                       type="number"
@@ -154,7 +164,7 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
                     Modo
                     <select name="dryRun">
                       <option value="true">Simular sem alterar cursos</option>
-                      <option value="false">Importar para revisão</option>
+                      <option value="false">Importar ofertas</option>
                     </select>
                   </label>
                   <label className="check">
@@ -178,10 +188,15 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
           )}
           <h3>Últimas execuções</h3>
           {s.runs.length === 0 && <p>Nenhuma execução.</p>}
-          {s.runs.map((r) => (
+          {s.runs.map((r) => {
+            const meta = r.metadata && typeof r.metadata === "object" && !Array.isArray(r.metadata) ? r.metadata : {};
+            const collection = meta.collection;
+            const metrics = collection && typeof collection === "object" && !Array.isArray(collection) ? collection : null;
+            return (
             <details key={r.id}>
               <summary>
                 {label(importStatusLabels, r.status)} · {formatDateTime(r.startedAt)}
+                {meta.scheduled === true && " · Agendada"}
               </summary>
               <p>
                 Execução {r.id} · conector {r.connectorVersion}
@@ -190,14 +205,26 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
                 {r.itemsFound} encontrados; {r.itemsCreated} criados;{" "}
                 {r.itemsUpdated} atualizados; {r.itemsUnchanged} sem mudança;{" "}
                 {r.itemsRejected} rejeitados; {r.itemsSentToReview} para
-                revisão.
+                revisão.{" "}
+                {r.itemsPublished} {meta.dryRun === true
+                  ? "publicações previstas"
+                  : "publicações automáticas"}; {r.itemsPublicationBlocked} bloqueados.
               </p>
+              {metrics && (
+                <p>
+                  {metrics.complete === true ? "Coleta completa." : "Coleta incompleta."}{" "}
+                  {Number(metrics.itemsWithdrawn) || 0} retiradas oficiais aplicadas.{" "}
+                  {Number(metrics.missingForReview) || 0} ofertas com ausência recorrente.
+                </p>
+              )}
               <p>{r.errorMessage}</p>
               <pre>{JSON.stringify(r.metadata, null, 2)}</pre>
             </details>
-          ))}
+            );
+          })}
         </section>
-      ))}
+        );
+      })}
       <ListPagination path="/admin/fontes/" params={{ ...scope, falha: failed ? "sim" : undefined }} page={page} total={total} />
     </>
   );

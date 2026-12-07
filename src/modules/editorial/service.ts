@@ -93,9 +93,25 @@ export const editable = z
   })
   .strict();
 const transitionActions = [
-  "edit", "review", "approve", "publish", "archive", "reject", "outdated", "discard",
+  "edit", "review", "approve", "publish", "archive", "reject", "outdated", "discard", "resume-automatic", "close-registration", "revert-automatic",
 ] as const;
+const pausesAutomatic = ["edit", "approve", "publish", "archive", "reject", "outdated", "close-registration", "revert-automatic"];
 type TransitionAction = (typeof transitionActions)[number];
+const automaticChanges = ["AUTO_PUBLISHED", "AUTO_WITHDRAWN"];
+const snapshotVersion = z.object({ version: z.number().int().positive() });
+const previousPublication = z.object({
+  publishedData: z.custom<Prisma.InputJsonObject>((data) => !!readPublishedSnapshot(data)).nullable(),
+  publishedAt: z.iso.datetime().nullable(),
+  archivedAt: z.iso.datetime().nullable(),
+});
+
+export function isCurrentAutomaticChange(
+  change: { changeType: string; afterData: unknown } | undefined | null,
+  version: number,
+) {
+  if (!change || !automaticChanges.includes(change.changeType)) return false;
+  return snapshotVersion.safeParse(change.afterData).data?.version === version;
+}
 
 export function editorialDecisionIssues(course: Eligibility, action: "approve" | "publish") {
   if (action === "approve" && !["IN_REVIEW", "OUTDATED", "APPROVED"].includes(course.editorialStatus))
@@ -137,6 +153,8 @@ export async function transitionInTransaction(
     where: { id: userId },
   });
   if (!actor?.active) throw new AppError(403, "Acesso negado");
+  if (["resume-automatic", "revert-automatic"].includes(action) && actor.role !== Role.ADMIN)
+    throw new AppError(403, "Somente administradores podem reverter ou retomar a publicação automática.");
   if (
     [
       "approve",
@@ -145,6 +163,7 @@ export async function transitionInTransaction(
       "reject",
       "outdated",
       "discard",
+      "close-registration",
     ].includes(action) &&
     actor.role === Role.OPERATOR
   )
@@ -154,6 +173,49 @@ export async function transitionInTransaction(
   });
   if (before.version !== version)
     throw new AppError(409, "Conflito de versão. Recarregue o curso.");
+  if (action === "resume-automatic" && !before.automaticPublicationPaused)
+    throw new AppError(409, "A publicação automática já está liberada.");
+  const closeRegistration = action === "close-registration";
+  const closedFields = { registrationStatus: "CLOSED", continuousEnrollment: false } as const;
+  const now = new Date();
+  let closedSnapshot: Prisma.InputJsonObject | undefined;
+  if (closeRegistration) {
+    const published = readPublishedSnapshot(before.publishedData);
+    if (!published || before.archivedAt)
+      throw new AppError(409, "O curso já está fora do catálogo.");
+    closedSnapshot = {
+      ...before.publishedData as Prisma.JsonObject,
+      ...closedFields,
+      registrationEnd: published.registrationEnd && new Date(published.registrationEnd) <= now
+        ? published.registrationEnd : null,
+      version: version + 1,
+    } as Prisma.InputJsonObject;
+    patch = { ...closedFields, registrationEnd: before.registrationEnd && before.registrationEnd <= now
+      ? before.registrationEnd : null };
+  }
+  let restored: { publishedData: Prisma.InputJsonObject | typeof Prisma.DbNull; publishedAt: Date | null; archivedAt: Date | null } | undefined;
+  let revertedChangeId: string | undefined;
+  if (action === "revert-automatic") {
+    const change = await tx.courseChange.findFirst({
+      where: { courseId, changeType: { in: automaticChanges } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    if (!change || !isCurrentAutomaticChange(change, version))
+      throw new AppError(409, "A alteração automática já foi substituída. Confira o histórico do curso.");
+    revertedChangeId = change.id;
+    const prior = change.changeType === "AUTO_WITHDRAWN"
+      ? { publishedData: change.beforeData, publishedAt: before.publishedAt?.toISOString() ?? null, archivedAt: null }
+      : change.beforeData ?? { publishedData: null, publishedAt: null, archivedAt: null };
+    const result = previousPublication.safeParse(prior);
+    if (!result.success)
+      throw new AppError(422, "A versão pública anterior não pode ser restaurada.");
+    const { publishedData, publishedAt, archivedAt } = result.data;
+    restored = {
+      publishedData: publishedData ?? Prisma.DbNull,
+      publishedAt: publishedData && publishedAt ? new Date(publishedAt) : null,
+      archivedAt: archivedAt ? new Date(archivedAt) : publishedData ? null : now,
+    };
+  }
   if (action === "discard") {
     const published = before.publishedData;
     if (
@@ -183,9 +245,12 @@ export async function transitionInTransaction(
   }
   const next = {
     ...before,
-    ...(action === "edit" || action === "discard" ? patch : {}),
+    ...(action === "edit" || action === "discard" || closeRegistration ? patch : {}),
     editorialStatus:
-      action === "edit" || action === "review"
+      restored ? (restored.archivedAt ? "ARCHIVED" : "PUBLISHED") :
+      action === "resume-automatic" || closeRegistration
+        ? before.editorialStatus
+        : action === "edit" || action === "review"
         ? "IN_REVIEW"
         : action === "approve"
           ? "APPROVED"
@@ -214,8 +279,13 @@ export async function transitionInTransaction(
   const updated = await tx.course.updateMany({
     where: { id: courseId, version },
     data: {
-      ...(action === "edit" || action === "discard" ? patch : {}),
+      ...(action === "edit" || action === "discard" || closeRegistration ? patch : {}),
+      ...(closedSnapshot && { publishedData: closedSnapshot }),
+      ...restored,
       editorialStatus: next.editorialStatus,
+      ...(action === "resume-automatic"
+        ? { automaticPublicationPaused: false }
+        : pausesAutomatic.includes(action) ? { automaticPublicationPaused: true } : {}),
       version: { increment: 1 },
       ...(action === "publish"
         ? {
@@ -248,7 +318,7 @@ export async function transitionInTransaction(
     action,
     entityType: "Course",
     entityId: courseId,
-    metadata: { version: version + 1, ...(batchId && { batchId }) },
+    metadata: { version: version + 1, ...(batchId && { batchId }), ...(revertedChangeId && { revertedChangeId }) },
   });
   return { id: courseId, version: version + 1, status: next.editorialStatus };
 }

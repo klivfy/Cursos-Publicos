@@ -2,7 +2,7 @@
 | Dado | Finalidade/justificativa preliminar | Armazenamento | Retenção proposta | Acesso/exclusão |
 |---|---|---|---|---|
 | Endereço fictício, filtros e aceite versionado | Testar o fluxo de alertas em ambientes controlados | Alert no PostgreSQL | Não confirmado ou cancelado: 30 dias propostos | Equipe autorizada, cancelamento por link e exclusão administrativa conforme procedimento |
-| Categoria, texto opcional e resolução de relato | Correção do catálogo, hipótese legal a definir pelo controlador | UserReport | 12 meses após resolução, prazo proposto | Operador, editor e admin. Admin pode remover mensagem e resolução com histórico da ação |
+| Categoria, texto opcional e resolução de relato | Correção do catálogo, hipótese legal a definir pelo controlador | UserReport | Revisar o texto 365 dias após decisão final, prazo proposto | Operador, editor e admin. Admin pode remover mensagem e resolução com histórico da ação |
 | Nome/e-mail de administrador e hash | Controle de acesso da equipe | AdministrativeUser | Enquanto acesso ativo; revisão no desligamento | Admin, desativação imediata |
 | Hash de sessão e expiração | Autenticação | Session | 8 horas; limpeza diária recomendada | Aplicação; revogação no logout |
 | Auditoria e histórico | Rastreabilidade editorial | AuditEvent/CourseChange | 24 meses, sujeito a revisão | Equipe; restrição de acesso |

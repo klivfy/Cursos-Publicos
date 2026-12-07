@@ -8,6 +8,7 @@ export const auditActions: Record<string, string> = {
   COURSE_CREATED: "Rascunho cadastrado", edit: "Rascunho editado", review: "Enviado para revisão",
   approve: "Curso aprovado", publish: "Curso publicado", archive: "Curso arquivado",
   reject: "Curso rejeitado", outdated: "Marcado como desatualizado", discard: "Rascunho descartado",
+  "close-registration": "Inscrições encerradas",
   SOURCE_CREATED: "Fonte cadastrada", SOURCE_UPDATED: "Fonte atualizada",
   IMPORT: "Importação executada", IMPORT_DRY_RUN: "Importação simulada",
   DUPLICATE_RESOLVED: "Duplicata analisada", REPORT_RESOLVED: "Relato analisado",

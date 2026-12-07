@@ -20,9 +20,10 @@ export default async function Courses({
   const state = filterValue(params.status);
   const status = Object.hasOwn(editorialStatusLabels, state) ? state as EditorialStatus : undefined;
   const published = params.publicacao === "vigente";
+  const missing = params.ausente === "sim";
   const blocker = blockerFilter(filterValue(params.bloqueio));
   const [courses, manualSources, options] = await Promise.all([
-    editorialCourses(scope, q, status, published, blocker, page),
+    editorialCourses(scope, q, status, published, blocker, page, missing),
     listManualReviewSources(),
     editorialScopeOptions(),
   ]);
@@ -103,6 +104,10 @@ export default async function Courses({
           <input type="checkbox" name="publicacao" value="vigente" defaultChecked={published} />
           Somente com publicação vigente
         </label>
+        <label className="check">
+          <input type="checkbox" name="ausente" value="sim" defaultChecked={missing} />
+          Ausentes em pelo menos duas coletas completas
+        </label>
         <div className="controls full">
           <button className="btn">Buscar</button>
           <a href="/admin/cursos/">Limpar filtros</a>
@@ -123,7 +128,7 @@ export default async function Courses({
       </div>
       {!courses.rows.length && <p>Nenhum curso encontrado nesta página.</p>}
       <ListPagination path="/admin/cursos/" total={courses.total} page={page}
-        params={{ ...scope, q, status, bloqueio: blocker, publicacao: published ? "vigente" : undefined }} />
+        params={{ ...scope, q, status, bloqueio: blocker, publicacao: published ? "vigente" : undefined, ausente: missing ? "sim" : undefined }} />
     </>
   );
 }

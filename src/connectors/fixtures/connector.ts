@@ -11,6 +11,10 @@ import {
 export class FixtureConnector implements CourseSourceConnector {
   version = "1.0.0";
   sourceName = "Catálogo demonstrativo local";
+  get automaticPublication() {
+    return process.env.APP_ENV !== "production" &&
+      process.env.FIXTURE_AUTOMATIC_PUBLICATION === "true";
+  }
   constructor(public sourceKey: string) {}
   async canRun({ source }: ConnectorContext) {
     return {
@@ -43,6 +47,10 @@ export class FixtureConnector implements CourseSourceConnector {
         data: row,
         originalUrl: row.url || null,
       }));
+  }
+  async collectSnapshot(context: ConnectorContext) {
+    const items = await this.collect({ ...context, maxItems: context.maxItems + 1 });
+    return { items: items.slice(0, context.maxItems), complete: items.length <= context.maxItems };
   }
   async normalize(item: RawSourceItem, { source }: ConnectorContext) {
     if (!source.institutionId) throw Error("Instituição obrigatória");

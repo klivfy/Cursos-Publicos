@@ -59,6 +59,7 @@ async function restoreCourse(
       publishedData: restored.publishedData === null ? Prisma.DbNull : restored.publishedData,
       publishedAt: restored.publishedAt ? new Date(restored.publishedAt) : null,
       archivedAt: restored.archivedAt ? new Date(restored.archivedAt) : null,
+      automaticPublicationPaused: true,
       version: { increment: 1 },
     },
   });

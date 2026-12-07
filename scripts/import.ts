@@ -71,6 +71,8 @@ try {
         updated: run.itemsUpdated,
         unchanged: run.itemsUnchanged,
         sentToReview: run.itemsSentToReview,
+        published: run.itemsPublished,
+        publicationBlocked: run.itemsPublicationBlocked,
         provenance: connector?.metadata,
       }),
     );

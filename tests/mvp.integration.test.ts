@@ -30,13 +30,16 @@ import {
 import { createAlert, alertToken } from "../src/modules/alerts/service";
 import { updateSource } from "../src/modules/sources/service";
 import { handleAlertRequest } from "../src/modules/privacy/alert-request";
+import { reportFilters, reportQueue } from "../src/modules/reports/queue";
 import { retentionPreview } from "../src/modules/privacy/retention";
 import {
   demoAlertsAvailable,
+  privacyReportNotice,
   reportsAvailable,
 } from "../src/modules/privacy/config";
 import { demoConsentVersion } from "../public/js/privacy.js";
 import { catalogQuery } from "../src/modules/courses/service";
+import { POST as submitReport } from "../app/api/reports/route";
 test("segurança, importação e formulários com persistência real", async (t) => {
   if (process.env.APP_ENV !== "test") throw Error("Banco isolado obrigatório.");
   const db = database();
@@ -222,13 +225,15 @@ test("segurança, importação e formulários com persistência real", async (t)
             };
           }),
         });
+        const reportCutoff = new Date(now.getTime() - 365 * 86_400_000);
         const reports = await db.userReport.createManyAndReturn({
-          data: ["RESOLVED", "NEW"].map((status) => ({
-            courseId: course.id,
-            category: "OUTDATED",
-            status,
-            reviewedAt: old,
-          })),
+          data: [
+            { status: "DISMISSED", reviewedAt: reportCutoff, resolutionNote: "Decisão de ensaio" },
+            { status: "RESOLVED", reviewedAt: new Date(reportCutoff.getTime() + 1), message: "Ainda no prazo" },
+            { status: "NEW", reviewedAt: old, message: "Relato em aberto" },
+            { status: "RESOLVED", reviewedAt: old },
+            { status: "RESOLVED", reviewedAt: old, redactedAt: old },
+          ].map((state) => ({ courseId: course.id, category: "OUTDATED", ...state })),
         });
         const result = await retentionPreview(now);
         assert.deepEqual(result.candidatesUnderProposedPolicy, {
@@ -248,8 +253,15 @@ test("segurança, importação e formulários com persistência real", async (t)
           await db.userReport.count({
             where: { id: { in: reports.map((row) => row.id) } },
           }),
-          2,
+          5,
         );
+        const withoutPermission = reportFilters({ retencao: "1" });
+        assert.equal(withoutPermission.retention, false);
+        await db.userReport.update({ where: { id: reports[0].id }, data: { reviewedAt: old } });
+        for (const [index, total] of [[0, 1], [2, 0], [3, 0], [4, 0]]) {
+          const filters = reportFilters({ retencao: "1", referencia: reports[index].id }, true);
+          assert.equal((await reportQueue(filters)).total, total);
+        }
       },
     );
     await t.test(
@@ -546,11 +558,12 @@ test("segurança, importação e formulários com persistência real", async (t)
       });
       assert.equal(await db.userReport.count(), before);
       await assert.rejects(
-        redactReport(operator.id, report.id),
+        redactReport(operator.id, report.id, report.version),
         /administradores/,
       );
-      await redactReport(admin.id, report.id);
-      await redactReport(admin.id, report.id);
+      await assert.rejects(redactReport(admin.id, report.id, report.version), /O relato mudou/);
+      await redactReport(admin.id, report.id, report.version + 1);
+      await redactReport(admin.id, report.id, report.version + 1);
       await resolveReport(operator.id, {
         id: report.id,
         status: "RESOLVED",
@@ -576,6 +589,36 @@ test("segurança, importação e formulários com persistência real", async (t)
       );
       await createReport({ courseId: course.id, category: "BROKEN_LINK" });
     });
+    await t.test("API registra os novos motivos e retorna uma referência sem exigir descrição", async () => {
+      const origin = new URL(process.env.APP_BASE_URL || "http://localhost:3000").origin;
+      const send = (input: object, requestOrigin = origin) => submitReport(new Request(origin + "/api/reports/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: requestOrigin },
+        body: JSON.stringify(input),
+      }));
+      assert.equal((await send({ courseId: course.id, category: "CONTRADICTION" }, "https://example.test")).status, 403);
+      for (const category of ["INCORRECT_INFORMATION", "CONTRADICTION", "COURSE_EXPIRED", "INVALID_COURSE"]) {
+        const response = await send({ courseId: course.id, category });
+        assert.equal(response.status, 201);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        const { reference } = await response.json();
+        assert.match(reference, /^[a-z0-9]+$/);
+        const record = await db.userReport.findUniqueOrThrow({ where: { id: reference } });
+        assert.equal(record.courseId, course.id);
+        assert.equal(record.category, category);
+        assert.equal(record.message, null);
+      }
+      assert.equal((await send({ courseId: course.id, category: "NAO_EXISTE" })).status, 400);
+      const hidden = await db.course.findFirstOrThrow({
+        where: { publishedData: { equals: Prisma.DbNull } },
+      });
+      assert.equal((await send({ courseId: hidden.id, category: "INVALID_COURSE" })).status, 404);
+      const before = await db.userReport.count();
+      const bot = await send({ courseId: course.id, category: "OTHER", website: "preenchido" });
+      assert.equal(bot.status, 201);
+      assert.equal((await bot.json()).reference, undefined);
+      assert.equal(await db.userReport.count(), before);
+    });
     await t.test(
       "coleta pública depende da configuração de privacidade",
       () => {
@@ -585,7 +628,8 @@ test("segurança, importação e formulários com persistência real", async (t)
           PRIVACY_CONTACT_EMAIL: "contato@example.test",
         };
         const disclosure = {
-          PRIVACY_REPORT_RETENTION_INFO: "Prazo sintético de retenção.",
+          PRIVACY_REPORT_RETENTION_DAYS: "180",
+          PRIVACY_REPORT_RETENTION_INFO: "A conservação por mais tempo exige uma justificativa.",
           PRIVACY_REPORT_SHARING_INFO: "Compartilhamento demonstrativo.",
         };
         assert.equal(reportsAvailable(production), false);
@@ -611,6 +655,16 @@ test("segurança, importação e formulários com persistência real", async (t)
           }),
           true,
         );
+        for (const days of [undefined, "0", "1.5", "365 dias"]) {
+          assert.equal(reportsAvailable({
+            ...production,
+            ...controller,
+            ...disclosure,
+            PRIVACY_REPORT_RETENTION_DAYS: days,
+            PRIVACY_REPORTS_ENABLED: "true",
+          }), false);
+        }
+        assert.match(privacyReportNotice(disclosure)?.retention ?? "", /180 dias/);
         assert.equal(reportsAvailable({ NODE_ENV: "production" }), false);
         assert.equal(reportsAvailable({ APP_ENV: "stagin" }), false);
         assert.equal(demoAlertsAvailable(production), false);

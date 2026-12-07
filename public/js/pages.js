@@ -9,7 +9,7 @@ import {
   demo,
   safeCourse,
 } from "./ui.js";
-import { alerts, contact } from "./forms.js";
+import { alerts, contact, reportForm } from "./forms.js";
 import { klivfy, institutionalEmailLink, supportLink } from "./klivfy.js";
 
 export const catalogIndependentPages = [
@@ -93,7 +93,7 @@ export function detail(c, data, saved, reportsEnabled = true) {
     .map((x) => card(x, saved.includes(x.slug)))
     .join(
       "",
-    )}</div>${reportsEnabled ? `<dialog id="report" aria-labelledby="reportTitle"><button class="close" data-close aria-label="Fechar relato">${icon("close")}</button><h2 id="reportTitle">Reportar informação incorreta</h2>${contact(true, c.id)}</dialog>` : ""}</div>`;
+    )}</div>${reportsEnabled ? `<dialog id="report" aria-labelledby="reportTitle"><button class="close" data-close aria-label="Fechar relato">${icon("close")}</button><h2 id="reportTitle">Reportar informação incorreta</h2>${reportForm(c.id)}</dialog>` : ""}</div>`;
 }
 export function emptyPage(title, body) {
   return `<div class="wrap page empty">${icon("book", 40)}<h1>${title}</h1><p>${body}</p><a class="btn" href="/cursos/">Encontrar cursos</a></div>`;

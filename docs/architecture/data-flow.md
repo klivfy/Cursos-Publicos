@@ -3,10 +3,10 @@
 2. Conector local lê até 100 itens. A fonte precisa estar ativa, pública e autorizada.
 3. ImportRun identifica conector, versão, responsável, modo e contagens.
 4. RawSourceRecord guarda JSON mínimo, URL e SHA-256; formato inválido fica REJECTED.
-5. Normalização validada pelo Zod gera rascunho IN_REVIEW e advertências.
-6. Hash igual mantém o curso; hash diferente registra CourseChange sem alterar publishedData.
-7. Pontuação explicável cria DuplicateCandidate a partir de 70 pontos; não há mesclagem.
-8. Editor revisa evidência, aprova e publica snapshot.
+5. A normalização gera os dados do curso. O fluxo manual registra um rascunho em revisão.
+6. O fluxo automático valida a evidência, confere duplicatas de ofertas publicadas e grava o snapshot na mesma transação. Repetições equivalentes mantêm o curso e sua versão pública.
+7. Pontuação explicável cria DuplicateCandidate a partir de 70 pontos. O fluxo automático bloqueia a oferta com possível duplicata e preserva a publicação existente.
+8. O histórico registra a execução, os bloqueios e as publicações. No fluxo manual, o editor aprova e publica o snapshot.
 9. Catálogo aplica filtros e paginação SQL sobre snapshots; não consulta mocks.
 10. Relatos alimentam revisão, resolução identificada e auditoria.
 

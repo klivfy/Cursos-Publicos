@@ -12,7 +12,7 @@ export default async function PrivacyAdmin() {
       </>
     );
 
-  const { expiredTechnicalRecords, candidatesUnderProposedPolicy } =
+  const { expiredTechnicalRecords, candidatesUnderProposedPolicy, reportTextDays } =
     await retentionPreview();
   return (
     <>
@@ -37,13 +37,23 @@ export default async function PrivacyAdmin() {
             {candidatesUnderProposedPolicy.canceledAlerts}
           </li>
           <li>
-            Relatos resolvidos ou descartados há mais de 365 dias —{" "}
-            {candidatesUnderProposedPolicy.resolvedReports}
+            <a href="/admin/relatos/?retencao=1">Revisar texto de relatos encerrados há pelo menos {reportTextDays} {reportTextDays === 1 ? "dia" : "dias"}</a>
+            {" — "}{candidatesUnderProposedPolicy.resolvedReports}
           </li>
         </ul>
       </section>
       <section className="panel spaced">
-        <h2>Atender pedido de exclusão</h2>
+        <h2>Atender pedido de privacidade sobre um relato</h2>
+        <p>Use a referência para localizar o relato e verifique o escopo do pedido pelo canal de privacidade. A remoção do texto mantém o registro editorial e a trilha de auditoria.</p>
+        <form className="formgrid" action="/admin/relatos/">
+          <label>Referência do relato
+            <input name="referencia" maxLength={100} required />
+          </label>
+          <div className="controls full"><button className="btn">Localizar relato</button></div>
+        </form>
+      </section>
+      <section className="panel spaced">
+        <h2>Atender pedido de exclusão de alerta</h2>
         <p>
           Após verificar a titularidade pelo canal autorizado, localize o alerta
           pelo endereço completo. Trate separadamente as cópias de segurança e

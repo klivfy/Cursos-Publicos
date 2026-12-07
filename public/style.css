@@ -1583,6 +1583,7 @@ html {
 .admin-result-count { margin-block: var(--spacing-4); font-weight: 600; }
 .admin-list-pagination { align-items: center; margin-top: var(--spacing-4); }
 .admin-list-pagination a { display: inline-flex; align-items: center; min-height: 44px; }
+.report-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .audit-results, .publication-differences { list-style: none; padding: 0; }
 .audit-results code, .publication-differences { overflow-wrap: anywhere; }
 .publication-differences li { border-top: 1px solid var(--color-border); padding-block: var(--spacing-3); }

@@ -3,8 +3,9 @@ import { failedSource } from "../editorial/queries";
 import { z } from "zod";
 import { database } from "../../lib/database";
 import { evgSourceKey, evgExportUrl } from "../../connectors/real/evg-catalog";
+import { isSchedulable } from "../../connectors/registry";
 import { AppError } from "../../lib/security";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 export const cpsMoocSourceKey = "cps-mooc";
 const cpsMoocUrl = "https://cursosmooc.cps.sp.gov.br/";
@@ -49,8 +50,9 @@ export async function updateSource(actorId: string, input: unknown) {
         (before.key === cpsMoocSourceKey && before.baseUrl === cpsMoocUrl)) &&
       before.publicAccessConfirmed &&
       before.institutionId;
+    const supportsCollection = isSchedulable({ ...before, active: true, collectionAllowed: true });
     if (
-      before.type !== "FIXTURE" &&
+      before.type !== "FIXTURE" && !supportsCollection &&
       (values.collectionAllowed || (values.active && !supportedManual))
     )
       throw new AppError(
@@ -58,7 +60,15 @@ export async function updateSource(actorId: string, input: unknown) {
         "A coleta automática exige autorização documentada.",
       );
     const { id, ...data } = values;
-    await tx.source.update({ where: { id }, data });
+    const permissionChanged = before.active !== data.active || before.collectionAllowed !== data.collectionAllowed;
+    await tx.source.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(permissionChanged || before.collectionFrequency !== data.collectionFrequency
+          ? { nextRunAt: null, collectionLeaseId: null, collectionLeaseUntil: null } : {}),
+      },
+    });
     await tx.auditEvent.create({
       data: {
         actorUserId: actorId,
@@ -86,7 +96,13 @@ export async function listSources(scope: EditorialScope, failed: boolean, page: 
     db.source.count({ where }),
     db.source.findMany({
       where,
-      include: { runs: { orderBy: [{ startedAt: "desc" }, { id: "desc" }], take: 10 } },
+      include: {
+        runs: { orderBy: [{ startedAt: "desc" }, { id: "desc" }], take: 10 },
+        _count: { select: { courses: { where: {
+          archivedAt: null, publishedData: { not: Prisma.AnyNull },
+          missedCompleteCollections: { gte: 2 },
+        } } } },
+      },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       skip: (page - 1) * adminPageSize, take: adminPageSize,
     }),
