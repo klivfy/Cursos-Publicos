@@ -42,3 +42,9 @@ Se houver exposição indevida, crie a prévia de reversão no lote original, co
 O executor aprovou, publicou e reverteu os dez cursos revisados em PostgreSQL isolado. A publicação totalizou dez respostas individuais na API e dez detalhes públicos no navegador. A listagem confirmou o mesmo total em duas páginas. Após a reversão, a API voltou a responder 404 para os dez cursos, e as páginas deixaram de mostrar os detalhes. O histórico individual manteve a revisão, a aprovação, a publicação e a reversão com autor e justificativa. Uma oferta sem revisão permaneceu bloqueada e invisível nas três etapas.
 
 As dez páginas passaram pelo axe e pelo teste de largura de 320 px depois da correção da quebra de URLs longas na evidência. O ensaio também ajustou o atalho de favoritos para anunciar a mesma contagem exibida visualmente.
+
+## Publicação do piloto em 07/12/2026
+
+A revisão em produção encontrou os 1.031 rascunhos da EV.G sem os campos de publicação. Para as dez ofertas do manifesto, foi possível combinar o CSV com os detalhes públicos das turmas na API oficial da EV.G e com o serviço de cursos autoinstrucionais no Gov.br. Foram publicadas as dez ofertas elegíveis, com prazo da turma informado pela API e registro individual de histórico na execução `evg-pilot-live-20261207`. As demais 1.021 ofertas seguiram em revisão. Esta conferência pontual usou a API pública de detalhes. A coleta recorrente continua pendente de confirmação de cadência, cobertura e condições de uso.
+
+A verificação da publicação encontrou falhas intermitentes de conexão com o Supabase quando as fichas eram acessadas em paralelo. A aplicação na Vercel passa a usar o pooler de transações do Supavisor para a URL do cliente em runtime. As migrations continuam usando `DIRECT_URL`.

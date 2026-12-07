@@ -1,3 +1,4 @@
+import { runtimeDatabaseUrl } from "../src/lib/database";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -113,4 +114,20 @@ test("ingresso ambíguo e datas invertidas exigem revisão", () => {
       registrationEnd: new Date("2026-12-01Z"),
     }).length,
   );
+});
+
+test("Supavisor usa transações na Vercel e preserva conexões locais", () => {
+  const session = "postgresql://test.example:p%40ss@aws-0-us-west-2.pooler.supabase.com:5432/postgres?sslmode=require";
+  const runtime = new URL(runtimeDatabaseUrl(session, true));
+  assert.equal(runtime.port, "6543");
+  assert.equal(runtime.username, "test.example");
+  assert.equal(runtime.password, "p%40ss");
+  assert.equal(runtime.searchParams.get("sslmode"), "require");
+  assert.equal(runtime.searchParams.get("pgbouncer"), "true");
+  assert.equal(runtime.searchParams.get("connection_limit"), "2");
+  const configured = new URL(runtimeDatabaseUrl(session.replace(":5432", ":6543") + "&connection_limit=1", true));
+  assert.equal(configured.searchParams.get("connection_limit"), "1");
+  assert.equal(runtimeDatabaseUrl(session, false), session);
+  const local = "postgresql://localhost:5432/curso_publico_test";
+  assert.equal(runtimeDatabaseUrl(local, true), local);
 });
