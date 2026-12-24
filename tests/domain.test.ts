@@ -117,11 +117,12 @@ test("ingresso ambíguo e datas invertidas exigem revisão", () => {
 });
 
 test("Supavisor usa transações na Vercel e preserva conexões locais", () => {
-  const session = "postgresql://test.example:p%40ss@aws-0-us-west-2.pooler.supabase.com:5432/postgres?sslmode=require";
+  const password = "p%40ss";
+  const session = `postgresql://test.example:${password}@aws-0-us-west-2.pooler.supabase.com:5432/postgres?sslmode=require`;
   const runtime = new URL(runtimeDatabaseUrl(session, true));
   assert.equal(runtime.port, "6543");
   assert.equal(runtime.username, "test.example");
-  assert.equal(runtime.password, "p%40ss");
+  assert.equal(runtime.password, password);
   assert.equal(runtime.searchParams.get("sslmode"), "require");
   assert.equal(runtime.searchParams.get("pgbouncer"), "true");
   assert.equal(runtime.searchParams.get("connection_limit"), "2");
@@ -130,4 +131,20 @@ test("Supavisor usa transações na Vercel e preserva conexões locais", () => {
   assert.equal(runtimeDatabaseUrl(session, false), session);
   const local = "postgresql://localhost:5432/curso_publico_test";
   assert.equal(runtimeDatabaseUrl(local, true), local);
+});
+
+test("Neon limita conexões na Vercel e preserva o endereço direto", () => {
+  const password = "p%40ss";
+  const pooled = `postgresql://test.example:${password}@ep-teste-123-pooler.c-2.us-east-1.aws.neon.tech/curso_publico?sslmode=require`;
+  const runtime = new URL(runtimeDatabaseUrl(pooled, true));
+  assert.equal(runtime.hostname, "ep-teste-123-pooler.c-2.us-east-1.aws.neon.tech");
+  assert.equal(runtime.password, password);
+  assert.equal(runtime.searchParams.get("sslmode"), "require");
+  assert.equal(runtime.searchParams.get("connection_limit"), "5");
+  assert.equal(runtime.searchParams.get("connect_timeout"), "15");
+  const configured = new URL(runtimeDatabaseUrl(pooled + "&connection_limit=1", true));
+  assert.equal(configured.searchParams.get("connection_limit"), "1");
+  assert.equal(runtimeDatabaseUrl(pooled, false), pooled);
+  const direct = pooled.replace("-pooler", "");
+  assert.equal(runtimeDatabaseUrl(direct, true), direct);
 });

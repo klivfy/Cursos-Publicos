@@ -11,8 +11,8 @@ Instale Node.js 24, npm e Docker Compose. Copie `.env.example` para `.env` e pre
 | Variável | Valor esperado |
 | --- | --- |
 | `POSTGRES_PASSWORD` | Senha exclusiva do banco local, definida pelo operador |
-| `DATABASE_URL` | URL do PostgreSQL da aplicação. No Supabase/Vercel, use a conexão pooler; localmente, pode usar o PostgreSQL do Compose. Codifique caracteres especiais da senha na URL. |
-| `DIRECT_URL` | URL direta do PostgreSQL usada pelo Prisma para migrations. No Supabase, use a conexão direta, preferencialmente IPv6 ou o endpoint indicado pelo projeto. |
+| `DATABASE_URL` | URL do PostgreSQL da aplicação. Na Vercel, use a conexão agrupada do Neon; localmente, pode usar o PostgreSQL do Compose. Codifique caracteres especiais da senha na URL. |
+| `DIRECT_URL` | URL direta do PostgreSQL usada pelo Prisma para migrations. No Neon, é o endereço sem `-pooler`. |
 | `AUTH_SECRET` | Valor aleatório com pelo menos 32 caracteres, mantido em segredo |
 | `APP_BASE_URL` | Origem exata do navegador, por exemplo `http://localhost:3000` |
 | `APP_ENV` | `development`, `test`, `staging` ou `production` |
@@ -32,9 +32,9 @@ npm run dev
 
 `npm ci` gera automaticamente o Prisma Client por meio do hook `postinstall`. Se a instalação de dependências for ignorada com `--ignore-scripts`, execute `npm run db:generate` antes do typecheck, build ou dos testes que usam o banco.
 
-### Vercel + Supabase
+### Vercel + Neon
 
-Na Vercel, configure `DATABASE_URL` com o **pooler** do Supabase correspondente a cada ambiente. Reserve a conexão do Toolsfy de produção para `Production` e use bancos isolados para Preview e Development. Configure `DIRECT_URL` com a conexão de migrations desse mesmo banco. Nunca coloque essas URLs em arquivos versionados ou em variáveis `NEXT_PUBLIC_*`.
+Na Vercel, configure `DATABASE_URL` com o endereço **agrupado** do Neon, que tem `-pooler` no host, e `DIRECT_URL` com o endereço direto do mesmo banco. Use em Production o projeto de produção e bancos isolados em Preview e Development. Nunca coloque essas URLs em arquivos versionados ou em variáveis `NEXT_PUBLIC_*`. O [ADR 0014](docs/decisions/0014-banco-no-neon.md) registra a saída do Supabase, os limites do plano e a conferência que antecede a troca.
 
 Em `Production`, configure `APP_ENV=production`, `APP_BASE_URL=https://cp.toolsfy.com.br` e `APP_VERSION` com o identificador da revisão. Faça um novo deploy após alterar essas variáveis.
 
@@ -45,7 +45,7 @@ npx prisma migrate status
 npm run db:migrate
 ```
 
-As dez migrations do repositório estão registradas em `public._prisma_migrations` do Toolsfy, após conferência do esquema e dos checksums. A décima (`202611300002`, RLS e retirada das permissões da API nas 13 tabelas de aplicação) foi aplicada em 30/11/2026 (veja o [ADR 0006](docs/decisions/0006-contas-publicas.md)). As três de contas públicas e Supabase Auth (`202611290001`, `202611290002` e `202611300001`) foram aplicadas pelo serviço Supabase e registradas em 30/11/2026 por INSERT validado em banco local, equivalente a `prisma migrate resolve --applied` (veja o [ADR 0006](docs/decisions/0006-contas-publicas.md)). O `prisma migrate deploy` não tem migrations pendentes. O histórico do Supabase também registra a restrição de execução de `rls_auto_enable` para os perfis de cliente. O Curso Público acessa as tabelas no servidor via Prisma e mantém RLS habilitado sem políticas para acesso direto de clientes.
+O repositório tem 18 migrations. Antes de aplicar uma nova, `npx prisma migrate status` deve reconhecer as anteriores no banco de destino. O histórico de produção até 30/11/2026, ainda no Supabase, está no [ADR 0006](docs/decisions/0006-contas-publicas.md). O Curso Público acessa as tabelas no servidor via Prisma e mantém RLS habilitado sem políticas para acesso direto de clientes.
 
 O deploy da Vercel deve executar apenas o build da aplicação. Migrations não devem rodar automaticamente em cada função ou em cada request. Após o primeiro deploy, valide `/api/health/`, autenticação, consultas públicas e operações administrativas no ambiente Preview antes de promover para Production.
 
