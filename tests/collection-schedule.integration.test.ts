@@ -108,6 +108,10 @@ test("coleta agendada reprograma falhas e distingue ausência, expiração e ret
     assert.equal((await publishedDetail(`${key}-b`, new Date(expires)))?.status, "Encerrado");
     const open = await catalogQuery(new URLSearchParams({ q: key, status: "Inscrições abertas" }), new Date(expires));
     assert.deepEqual(open.items.map(({ slug }) => slug), [`${key}-a`]);
+    assert.equal(open.items[0].assessment, "Não informada");
+    assert.ok(!open.facets.some(({ key: facet, value }) => facet === "assessment" && value === "UNKNOWN"));
+    const unknown = await catalogQuery(new URLSearchParams({ q: key, assessment: "Não informada" }), new Date(expires));
+    assert.deepEqual(unknown.items.map(({ slug }) => slug), [`${key}-a`]);
     assert.deepEqual(await tick(), { outcome: "idle" });
 
     collect = async () => ({ items: [a], complete: true });

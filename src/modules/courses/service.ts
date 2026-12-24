@@ -47,7 +47,7 @@ const expressions: Record<string, Prisma.Sql> = {
   uf: Prisma.sql`d->>'stateCode'`,
   city: Prisma.sql`d->>'city'`,
   education: Prisma.sql`d->>'minimumEducation'`,
-  assessment: Prisma.sql`d->>'courseAssessmentType'`,
+  assessment: Prisma.sql`CASE d->>'courseAssessmentType' WHEN 'UNKNOWN' THEN 'Não informada' ELSE d->>'courseAssessmentType' END`,
   mode: Prisma.sql`CASE d->>'modality' WHEN 'ONLINE' THEN 'On-line' WHEN 'IN_PERSON' THEN 'Presencial' ELSE 'Híbrido' END`,
   entry: Prisma.sql`CASE WHEN d->>'lottery'='true' OR d->>'admissionMethod'='LOTTERY' THEN 'Seleção por sorteio' WHEN d->>'admissionMethod'='NONE' AND d->>'admissionAssessment'='false' THEN 'Sem seleção' WHEN d->>'admissionMethod'='FIRST_COME' THEN 'Ordem de inscrição' ELSE 'Informação a confirmar' END`,
 };

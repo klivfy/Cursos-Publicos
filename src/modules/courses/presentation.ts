@@ -127,7 +127,10 @@ export function present(row: PublishedRow, now = new Date()) {
     certificateFree: c.certificateFree ?? null,
     hours: c.workloadHours,
     education: c.minimumEducation || "Não informada",
-    assessment: c.courseAssessmentType,
+    assessment:
+      c.courseAssessmentType === "UNKNOWN"
+        ? "Não informada"
+        : c.courseAssessmentType,
     city: c.city || "Não informada",
     uf: c.stateCode || "Não informado",
     url: c.officialUrl,
