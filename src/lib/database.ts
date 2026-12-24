@@ -5,8 +5,17 @@ const globalDatabase = globalThis as unknown as { database?: PrismaClient };
 export function runtimeDatabaseUrl(connection: string, vercel: boolean) {
   if (!vercel) return connection;
   const url = URL.parse(connection);
-  if (!url || !["postgres:", "postgresql:"].includes(url.protocol) ||
-      !url.hostname.endsWith(".pooler.supabase.com") ||
+  if (!url || !["postgres:", "postgresql:"].includes(url.protocol)) return connection;
+
+  // O Neon já entrega o endereço agrupado (-pooler). Limitamos as conexões por
+  // instância e damos tempo para o banco voltar da suspensão por inatividade.
+  if (/-pooler\..*\.neon\.tech$/.test(url.hostname)) {
+    for (const [name, value] of [["connection_limit", "5"], ["connect_timeout", "15"]])
+      if (!url.searchParams.has(name)) url.searchParams.set(name, value);
+    return url.toString();
+  }
+
+  if (!url.hostname.endsWith(".pooler.supabase.com") ||
       !["", "5432", "6543"].includes(url.port)) return connection;
 
   // Supavisor deve compartilhar conexões entre instâncias da Vercel.
