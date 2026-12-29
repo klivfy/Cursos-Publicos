@@ -180,8 +180,9 @@ test("segurança, importação e formulários com persistência real", async (t)
       );
     });
     const base = new FixtureConnector(source.key);
+    // Slug fixo: a busca por palavras, mais abaixo, depende de este curso estar publicado.
     const course = await db.course.findFirstOrThrow({
-      where: { sourceId: source.id, free: true, officialUrl: { not: null } },
+      where: { sourceId: source.id, slug: "introducao-a-programacao-com-python" },
     });
     if (course.editorialStatus !== "IN_REVIEW")
       await transition(
