@@ -419,6 +419,26 @@ test("catálogo filtrado não é redesenhado nem depende da API", async ({ page 
   await expect(page.locator(".activechips .chip")).toHaveCount(1);
   expect(requests).toEqual([]);
 });
+test("ficha leva às páginas da instituição e da área", async ({ page }) => {
+  await visit(page, detail);
+  await page.locator(".detail .lead a").click();
+  await page.locator('#app[data-ready="true"]').waitFor();
+  await expect(page).toHaveURL(/\/instituicoes\/[a-z0-9-]+\/$/);
+  await expect(page.locator(".course").first()).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  const institution = new URL(page.url()).pathname;
+  const sitemap = await (await page.request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain(institution);
+
+  await visit(page, detail);
+  await page.locator(".detail h1 ~ p a[href^='/areas/']").click();
+  await page.locator('#app[data-ready="true"]').waitFor();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Cursos na área de /);
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect((await page.request.get("/areas/area-que-nao-existe/")).status()).toBe(404);
+  expect((await page.request.get("/instituicoes/")).status()).toBe(404);
+});
 test("curso por sorteio e busca sem resultado", async ({ page }) => {
   await visit(page, "/cursos/fundamentos-da-gestao-publica/");
   await expect(page.locator(".tint")).toContainText("Seleção por sorteio");

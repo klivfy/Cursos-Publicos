@@ -9,6 +9,7 @@ import {
   type Eligibility,
 } from "../src/modules/courses/rules";
 import { fromBrasiliaInput, toBrasiliaInput } from "../src/modules/editorial/labels";
+import { courseArt } from "../src/modules/courses/presentation";
 const course: Eligibility = {
   free: true,
   officialUrl: "https://www.escolavirtual.gov.br/curso/1",
@@ -156,4 +157,10 @@ test("campos de data do painel usam o horário de Brasília", () => {
   assert.equal(fromBrasiliaInput("2026-11-30T23:59").toISOString(), end.toISOString());
   // Antes de 2019 havia horário de verão.
   assert.equal(fromBrasiliaInput("2018-12-01T12:00").toISOString(), "2018-12-01T14:00:00.000Z");
+});
+
+test("área sem desenho próprio recebe a ilustração neutra", () => {
+  assert.equal(courseArt("Tecnologia"), 0);
+  assert.equal(courseArt("Idiomas"), 5);
+  assert.equal(courseArt("Direito e Justiça"), 6);
 });

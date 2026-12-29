@@ -38,7 +38,8 @@ import {
   reportsAvailable,
 } from "../src/modules/privacy/config";
 import { demoConsentVersion } from "../public/js/privacy.js";
-import { catalogQuery } from "../src/modules/courses/service";
+import { catalogQuery, publishedGroup, publishedGroupPaths } from "../src/modules/courses/service";
+import { slugify } from "../public/js/ui.js";
 import { POST as submitReport } from "../app/api/reports/route";
 test("segurança, importação e formulários com persistência real", async (t) => {
   if (process.env.APP_ENV !== "test") throw Error("Banco isolado obrigatório.");
@@ -744,7 +745,8 @@ test("segurança, importação e formulários com persistência real", async (t)
           new URLSearchParams({ entry: "Sem seleção", mode: "On-line" }),
           new Date("2026-11-27T12:00Z"),
         );
-        assert.ok(result.items.length <= 6);
+        assert.ok(result.items.length <= 12);
+        assert.equal(result.pageSize, 12);
         assert.ok(
           result.items.every(
             (c) => c.entry === "Sem seleção" && c.mode === "On-line",
@@ -779,7 +781,7 @@ test("segurança, importação e formulários com persistência real", async (t)
         const short = await catalogQuery(new URLSearchParams({ hours: "30" }), now);
         assert.equal(facet("hours", "30") ?? 0, short.total);
         const beyond = await catalogQuery(new URLSearchParams("p=999"), now);
-        assert.equal(beyond.page, Math.ceil(plain.total / 6));
+        assert.equal(beyond.page, Math.ceil(plain.total / 12));
         assert.ok(beyond.items.length > 0);
         for (const q of ["programação python", "curso de PYTHON", "python, programacao"]) {
           const found = await catalogQuery(new URLSearchParams({ q }), now);
@@ -793,6 +795,26 @@ test("segurança, importação e formulários com persistência real", async (t)
           now,
         );
         assert.equal(none.total, 0);
+
+        const byDeadline = await catalogQuery(new URLSearchParams("sort=deadline"), now);
+        assert.equal(byDeadline.total, plain.total);
+        const ends = byDeadline.items
+          .filter((c) => ["Inscrições abertas", "Últimas 48 horas"].includes(c.status))
+          .map((c) => c.deadline.match(/(\d\d)\/(\d\d)\/(\d{4})$/))
+          .flatMap((m) => (m ? [`${m[3]}${m[2]}${m[1]}`] : []));
+        assert.deepEqual(ends, [...ends].sort(), "prazo mais próximo primeiro");
+        const closing = await catalogQuery(new URLSearchParams("closing=7"), now);
+        assert.equal(facet("closing", "7") ?? 0, closing.total);
+        assert.ok(closing.items.every((c) => ["Inscrições abertas", "Últimas 48 horas"].includes(c.status)));
+
+        const course = plain.items[0];
+        const institution = await publishedGroup("instituicoes", slugify(course.sigla), now);
+        assert.equal(institution?.title, course.institution);
+        assert.deepEqual(institution?.filters, [["sigla", course.sigla]]);
+        const area = await publishedGroup("areas", slugify(course.area), now);
+        assert.equal(area?.title, `Cursos na área de ${course.area}`);
+        assert.equal(await publishedGroup("areas", "area-que-nao-existe", now), null);
+        assert.ok((await publishedGroupPaths(now)).includes(`areas/${slugify(course.area)}/`));
       },
     );
   } finally {

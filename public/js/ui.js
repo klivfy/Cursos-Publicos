@@ -70,10 +70,14 @@ export function safeCourse(c) {
 }
 export function card(c, saved) {
   c = safeCourse(c);
-  return `<article class="course ${c.status === "Encerrado" ? "closed" : ""}"><div class="cover a${c.art}"><img alt="" src="/art/course-${c.art}.svg"><button class="fav" data-fav="${c.slug}" aria-label="${saved ? "Remover dos" : "Adicionar aos"} favoritos: ${c.title}" aria-pressed="${saved}">${icon("heart")}</button></div><div class="cardbody"><div class="states">${status(c)}<span class="due">${c.deadline}</span></div><h3><a href="/cursos/${c.slug}/">${c.title}</a></h3><small>${c.institution} · ${c.sigla}</small><div class="facts">${icon("monitor")}${c.mode}<i></i>${icon("clock")}${c.hours == null ? "Duração a confirmar" : c.hours + " h"}<i></i>${c.certificate == null ? "Certificado a confirmar" : c.certificate ? "Com certificado" : "Sem certificado"}</div><div class="entry ${c.entry === "Seleção por sorteio" ? "draw" : ""}">${icon(c.entry === "Seleção por sorteio" ? "lot" : "check")}${c.entry}</div><div class="meta">${c.area} · ${c.sphere} · ${c.city}<br>Verificado em ${c.verified}</div><footer><strong>Gratuito</strong><a href="/cursos/${c.slug}/">Ver detalhes</a></footer></div></article>`;
+  return `<article class="course ${c.status === "Encerrado" ? "closed" : ""}"><div class="cover a${c.art}"><img alt="" src="/art/course-${c.art}.svg"><button class="fav" data-fav="${c.slug}" aria-label="${saved ? "Remover dos" : "Adicionar aos"} favoritos: ${c.title}" aria-pressed="${saved}">${icon("heart")}</button></div><div class="cardbody"><div class="states">${status(c)}<span class="due">${c.deadline}</span></div><h3><a href="/cursos/${c.slug}/">${c.title}</a></h3><small>${c.institution} · ${c.sigla}</small><div class="facts">${icon("monitor")}${c.mode}<i></i>${icon("clock")}${c.hours == null ? "Duração a confirmar" : c.hours + " h"}<i></i>${c.certificate == null ? "Certificado a confirmar" : c.certificate ? "Com certificado" : "Sem certificado"}</div><div class="entry ${c.entry === "Seleção por sorteio" ? "draw" : ""}">${icon(c.entry === "Seleção por sorteio" ? "lot" : "check")}${c.entry}</div><div class="meta">${c.area} · ${c.sphere} · ${c.city}</div><footer><span class="meta">Verificado em ${c.verified}</span><a href="/cursos/${c.slug}/">Ver detalhes</a></footer></div></article>`;
 }
 export const select = (name, label, options, selected = "") =>
   `<label>${label}<select name="${name}">${options.map((v) => `<option ${v === selected ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
 export const crumb = (label) =>
   `<p class="crumb"><a href="/">Início</a>　/　${label}</p>`;
 export const tag = (s) => `<span class="eyebrow"><b></b>${s}</span>`;
+
+// Endereço de uma instituição ou área: "Gestão pública" vira "gestao-publica".
+export const slugify = (v) =>
+  normalize(String(v)).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");

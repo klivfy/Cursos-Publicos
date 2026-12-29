@@ -1,7 +1,8 @@
 import { logEvent } from "../../lib/security";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { cleanQuery, searchWords } from "../../../public/js/catalog-query.js";
+import { cleanQuery, pageSize, searchWords } from "../../../public/js/catalog-query.js";
+import { slugify } from "../../../public/js/ui.js";
 import { database } from "../../lib/database";
 import { present, type PublishedRow } from "./presentation";
 export function parseQuery(params: URLSearchParams) {
@@ -102,6 +103,9 @@ export function catalogStatements(
       );
     conditions.push(Prisma.sql`status IN (${Prisma.join(statuses)})`);
   }
+  // Prazo nos próximos 7 dias em inscrição que já está aberta.
+  const closing = Prisma.sql`(status IN ('Inscrições abertas','Últimas 48 horas') AND registration_end <= ${now}::timestamptz+INTERVAL '7 days')`;
+  if (params.has("closing")) conditions.push(closing);
   if (params.has("certificate"))
     conditions.push(Prisma.sql`d->>'certificate'='true'`);
   if (params.has("hours"))
@@ -115,14 +119,18 @@ export function catalogStatements(
       ? Prisma.sql`d->>'title'`
       : query.sort === "hours"
         ? Prisma.sql`workload_hours NULLS LAST`
-        : Prisma.sql`CASE WHEN status IN (${openStatuses}) THEN 0 ELSE 1 END, "publishedAt" DESC`;
-  const facetExpressions = Object.entries({ ...expressions, ...countOnly }).flatMap(
+        : query.sort === "deadline"
+          // Fluxo contínuo não tem prazo, mesmo que a fonte registre uma data.
+          ? Prisma.sql`CASE WHEN status IN ('Inscrições abertas','Últimas 48 horas') THEN registration_end END NULLS LAST, CASE WHEN status IN (${openStatuses}) THEN 0 ELSE 1 END, "publishedAt" DESC`
+          : Prisma.sql`CASE WHEN status IN (${openStatuses}) THEN 0 ELSE 1 END, "publishedAt" DESC`;
+  const counted = { ...expressions, ...countOnly, closing: Prisma.sql`CASE WHEN ${closing} THEN '7' END` };
+  const facetExpressions = Object.entries(counted).flatMap(
     ([key, value]) => [Prisma.sql`${key}`, value],
   );
   return {
     page: query.page,
     statements: {
-      rows: Prisma.sql`${cte} SELECT ${selection} FROM items WHERE ${where} ORDER BY ${order}, d->>'slug' LIMIT 6 OFFSET ${(query.page - 1) * 6}`,
+      rows: Prisma.sql`${cte} SELECT ${selection} FROM items WHERE ${where} ORDER BY ${order}, d->>'slug' LIMIT ${pageSize} OFFSET ${(query.page - 1) * pageSize}`,
       facets: Prisma.sql`${cte} SELECT f.key,f.value,count(*) count FROM items CROSS JOIN LATERAL jsonb_each_text(jsonb_build_object(${Prisma.join(facetExpressions)})) f WHERE status NOT IN ('Encerrado','Suspenso') AND f.value IS NOT NULL GROUP BY f.key,f.value ORDER BY f.key,f.value LIMIT 10000`,
       summary: Prisma.sql`${cte} SELECT
           count(*) FILTER (WHERE ${where}) AS total,
@@ -158,7 +166,7 @@ async function catalogPage(params: URLSearchParams, now: Date) {
     items: presentRows(rows, now),
     total: Number(summary[0].total),
     page,
-    pageSize: 6,
+    pageSize,
     summary: {
       open: Number(summary[0].open),
       online: Number(summary[0].online),
@@ -194,6 +202,34 @@ export async function publishedSitemap(now = new Date()) {
   return database().$queryRaw<{ slug: string; publishedAt: Date | null }[]>(
     Prisma.sql`${base(now)} SELECT d->>'slug' AS slug,"publishedAt" FROM items WHERE status NOT IN ('Encerrado','Suspenso') ORDER BY d->>'slug' LIMIT 50000`,
   );
+}
+const groupKinds = {
+  instituicoes: { filter: "sigla", label: "institution" },
+  areas: { filter: "area", label: "area" },
+} as const;
+export type GroupKind = keyof typeof groupKinds;
+
+// Instituições e áreas com curso publicado, inclusive só encerrado: a ficha
+// desses cursos também leva a essas páginas.
+async function publishedGroupRows(now: Date) {
+  return database().$queryRaw<{ sigla: string; institution: string; area: string; available: boolean }[]>(
+    Prisma.sql`${base(now)} SELECT acronym AS sigla, institution, d->>'knowledgeArea' AS area, bool_or(status NOT IN ('Encerrado','Suspenso')) AS available FROM items GROUP BY 1,2,3 ORDER BY 1,2,3`,
+  );
+}
+export async function publishedGroup(kind: GroupKind, slug: string, now = new Date()) {
+  const { filter, label } = groupKinds[kind];
+  const rows = (await publishedGroupRows(now)).filter((row) => slugify(row[filter]) === slug);
+  if (!rows.length) return null;
+  return {
+    title: kind === "areas" ? `Cursos na área de ${rows[0].area}` : rows[0][label],
+    path: `/${kind}/${slug}/`,
+    filters: [...new Set(rows.map((row) => row[filter]))].map((value): [string, string] => [filter, value]),
+  };
+}
+export async function publishedGroupPaths(now = new Date()) {
+  const rows = (await publishedGroupRows(now)).filter((row) => row.available);
+  const paths = rows.flatMap((row) => [`instituicoes/${slugify(row.sigla)}/`, `areas/${slugify(row.area)}/`]);
+  return [...new Set(paths)];
 }
 // Compatibility for internal callers established in the foundation.
 export async function listPublished(input: unknown, now = new Date()) {

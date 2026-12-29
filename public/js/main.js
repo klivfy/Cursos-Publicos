@@ -364,7 +364,7 @@ if (accountPending) {
 // O catálogo já vem filtrado do servidor. Redesenhar depois apagaria o que a
 // pessoa digitou ou marcou enquanto a página carregava.
 if (
-  ((!path || path === "cursos") && main.querySelector("h1")) ||
+  ((!path || ["cursos", "instituicoes", "areas"].includes(path)) && main.querySelector("h1")) ||
   path === "privacidade" ||
   (catalogIndependentPages.includes(path) && main.querySelector("h1")) ||
   (path === "alertas" && !alertsEnabled)

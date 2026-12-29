@@ -798,6 +798,7 @@ summary {
 }
 .pagination {
   margin-top: var(--spacing-5);
+  flex-wrap: wrap;
 }
 .pagination a {
   border: 1px solid var(--color-border);
@@ -857,7 +858,8 @@ summary {
 .account-entry .admin-fields .btn {
   justify-self: stretch;
 }
-.enroll .notice + .btn {
+.enroll .notice + .btn,
+.enroll .outline + .outline {
   margin-top: var(--spacing-3);
 }
 .enroll small {
@@ -1213,8 +1215,27 @@ fieldset {
   .formgrid {
     grid-template-columns: 1fr;
   }
+  /* Card mais baixo no celular: cabem mais cursos por tela. */
   .cover {
-    aspect-ratio: 3.2;
+    aspect-ratio: 5;
+  }
+  .fav {
+    top: 6px;
+    right: 8px;
+  }
+  .cardbody {
+    gap: 6px;
+  }
+  .cardbody h3 {
+    font-size: var(--text-xl);
+  }
+  /* Modalidade, duração e certificado em uma linha só. */
+  .cardbody .facts {
+    gap: 4px;
+    font-size: var(--text-xs);
+  }
+  .cardbody .facts i {
+    margin: 0;
   }
   .steps {
     grid-template-columns: 1fr;
