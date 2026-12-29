@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { database } from "../src/lib/database";
-import { cancelBatch, confirmBatch, getBatch, previewBatch } from "../src/modules/editorial/batches";
+import { cancelBatch, confirmBatch, getBatch, listBatchCourses, previewBatch } from "../src/modules/editorial/batches";
 import { batchFunctionDurationSeconds, batchSegmentSize, runBatchSegment } from "../src/modules/editorial/batch-worker";
 import { transition } from "../src/modules/editorial/service";
 
@@ -163,6 +163,26 @@ test("lotes editoriais preservam o escopo, retomam sem repetir efeitos e restaur
         assert.equal((await db.course.findUniqueOrThrow({ where: { id: candidate.id } })).version, 1);
       } finally {
         await db.administrativeUser.update({ where: { id: actor.id }, data: { role: "EDITOR" } });
+      }
+    });
+
+    await t.test("leituras do lote não falham quando o login atualiza o editor ao mesmo tempo", async () => {
+      const course = await db.course.create({ data: data("login-simultaneo") });
+      const batch = await preview("APPROVE", [course.id]);
+      const reads = {
+        relatorio: () => getBatch(actor.id, batch.id),
+        busca: () => listBatchCourses(actor.id, { scope }, 1),
+        previa: () => preview("APPROVE", [course.id]),
+      };
+      for (const [name, read] of Object.entries(reads)) {
+        let result: Promise<string> | undefined;
+        await db.$transaction(async (tx) => {
+          // Como no login: a linha do editor fica bloqueada até o commit.
+          await tx.administrativeUser.update({ where: { id: actor.id }, data: { lastLoginAt: new Date() } });
+          result = read().then(() => "ok", (error: Error) => error.message);
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        });
+        assert.equal(await result, "ok", name);
       }
     });
 

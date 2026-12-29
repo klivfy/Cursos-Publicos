@@ -24,6 +24,13 @@ const expressions: Record<string, Prisma.Sql> = {
   mode: Prisma.sql`CASE d->>'modality' WHEN 'ONLINE' THEN 'On-line' WHEN 'IN_PERSON' THEN 'Presencial' ELSE 'Híbrido' END`,
   entry: Prisma.sql`CASE WHEN d->>'lottery'='true' OR d->>'admissionMethod'='LOTTERY' THEN 'Seleção por sorteio' WHEN d->>'admissionMethod'='NONE' AND d->>'admissionAssessment'='false' THEN 'Sem seleção' WHEN d->>'admissionMethod'='FIRST_COME' THEN 'Ordem de inscrição' ELSE 'Informação a confirmar' END`,
 };
+const openStatuses = Prisma.sql`'Inscrições abertas','Fluxo contínuo','Últimas 48 horas'`;
+// Filtros com regra própria na consulta; aqui servem só para contar as opções.
+const countOnly: Record<string, Prisma.Sql> = {
+  status: Prisma.sql`status`,
+  certificate: Prisma.sql`CASE WHEN d->>'certificate'='true' THEN 'Com certificado' END`,
+  hours: Prisma.sql`CASE WHEN workload_hours<=30 THEN '30' END`,
+};
 function base(now: Date) {
   const demo =
     process.env.APP_ENV === "production"
@@ -108,18 +115,18 @@ export function catalogStatements(
       ? Prisma.sql`d->>'title'`
       : query.sort === "hours"
         ? Prisma.sql`workload_hours NULLS LAST`
-        : Prisma.sql`"publishedAt" DESC`;
-  const facetExpressions = Object.entries(expressions).flatMap(
+        : Prisma.sql`CASE WHEN status IN (${openStatuses}) THEN 0 ELSE 1 END, "publishedAt" DESC`;
+  const facetExpressions = Object.entries({ ...expressions, ...countOnly }).flatMap(
     ([key, value]) => [Prisma.sql`${key}`, value],
   );
   return {
     page: query.page,
     statements: {
       rows: Prisma.sql`${cte} SELECT ${selection} FROM items WHERE ${where} ORDER BY ${order}, d->>'slug' LIMIT 6 OFFSET ${(query.page - 1) * 6}`,
-      facets: Prisma.sql`${cte} SELECT f.key,f.value,count(*) count FROM items CROSS JOIN LATERAL jsonb_each_text(jsonb_build_object(${Prisma.join(facetExpressions)})) f WHERE status NOT IN ('Encerrado','Suspenso') AND f.value IS NOT NULL GROUP BY f.key,f.value ORDER BY f.key,f.value LIMIT 500`,
+      facets: Prisma.sql`${cte} SELECT f.key,f.value,count(*) count FROM items CROSS JOIN LATERAL jsonb_each_text(jsonb_build_object(${Prisma.join(facetExpressions)})) f WHERE status NOT IN ('Encerrado','Suspenso') AND f.value IS NOT NULL GROUP BY f.key,f.value ORDER BY f.key,f.value LIMIT 10000`,
       summary: Prisma.sql`${cte} SELECT
           count(*) FILTER (WHERE ${where}) AS total,
-          count(*) FILTER (WHERE status IN ('Inscrições abertas','Fluxo contínuo','Últimas 48 horas')) AS open,
+          count(*) FILTER (WHERE status IN (${openStatuses})) AS open,
           count(*) FILTER (WHERE d->>'modality'='ONLINE') AS online,
           count(DISTINCT d->>'institutionId') AS institutions
           FROM items WHERE status NOT IN ('Encerrado','Suspenso')`,

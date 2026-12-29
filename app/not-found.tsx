@@ -12,8 +12,7 @@ export default function NotFound() {
         </a>
       </section>
       <p>
-        Protótipo com dados demonstrativos. Confirme as informações no portal
-        oficial da instituição.
+        Confirme prazos, vagas e requisitos na fonte oficial da instituição.
       </p>
     </main>
   );

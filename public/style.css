@@ -580,7 +580,9 @@ header {
   color: var(--color-status-info);
 }
 .s4,
-.s5 {
+.s5,
+.s6,
+.s7 {
   background: var(--color-status-neutral-surface);
   color: var(--color-status-neutral);
 }

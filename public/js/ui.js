@@ -59,7 +59,7 @@ export const normalize = (v) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 export const status = (c) =>
-  `<span class="status s${["Fluxo contínuo", "Inscrições abertas", "Últimas 48 horas", "Abre em breve", "Encerrado", "Informação a confirmar"].indexOf(c.status)}">${icon(c.status === "Últimas 48 horas" ? "clock" : c.status === "Informação a confirmar" ? "info" : "calendar", 14)}${c.status}</span>`;
+  `<span class="status s${["Fluxo contínuo", "Inscrições abertas", "Últimas 48 horas", "Abre em breve", "Encerrado", "Informação a confirmar", "Lista de espera", "Suspenso"].indexOf(c.status)}">${icon(c.status === "Últimas 48 horas" ? "clock" : c.status === "Informação a confirmar" ? "info" : "calendar", 14)}${c.status}</span>`;
 export function safeCourse(c) {
   return Object.fromEntries(
     Object.entries(c).map(([key, value]) => [

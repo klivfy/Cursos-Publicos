@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { configuredSupabase } from "../../src/lib/supabase/config";
 import { accountMailMode } from "../../src/modules/public-account/mail";
 import { publicCookie } from "../../src/modules/public-account/service";
+import { demoAlertsAvailable } from "../../src/modules/privacy/config";
 import { catalogSteps } from "../../public/js/pages";
 import { SiteChrome } from "../public-site/chrome";
 import { SiteIcon } from "../public-site/icons";
@@ -15,6 +16,7 @@ export default async function HowItWorks() {
     <SiteChrome section="como-funciona" environment={process.env.APP_ENV || "development"}
       supportEnabled={process.env.KLIVFY_SUPPORT_ENABLED === "true"}
       accountsEnabled={accountMailMode() !== null || configuredSupabase() !== null}
+      alertsEnabled={demoAlertsAvailable()}
       accountCookie={accountCookie}>
       <div className="wrap page">
         <p className="crumb"><a href="/">Início</a>{"　/　"}Como funciona</p>

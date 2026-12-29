@@ -5,11 +5,12 @@ import { demo } from "../../public/js/ui";
 import { SiteBrand } from "./icons";
 import { NavigationActions } from "./navigation-actions";
 
-export function SiteChrome({ section, environment, supportEnabled, accountsEnabled, accountCookie, children }: {
+export function SiteChrome({ section, environment, supportEnabled, accountsEnabled, alertsEnabled, accountCookie, children }: {
   section: string;
   environment: string;
   supportEnabled: boolean;
   accountsEnabled: boolean;
+  alertsEnabled: boolean;
   accountCookie: boolean;
   children: ReactNode;
 }) {
@@ -17,7 +18,7 @@ export function SiteChrome({ section, environment, supportEnabled, accountsEnabl
     .filter(([path]) => showCatalog || path !== "cursos")
     .map(([path, name]) => <a key={path} href={`/${path}/`} aria-current={section === path ? "page" : undefined}>{name}</a>);
   const accountLink = accountsEnabled && <a href="/conta/">Minha conta</a>;
-  const alerts = <a href="/alertas/">Alertas</a>;
+  const alerts = alertsEnabled && <a href="/alertas/">Alertas</a>;
 
   return (
     <div id="app" className="min-h-screen">

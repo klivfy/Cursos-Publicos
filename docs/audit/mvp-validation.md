@@ -149,3 +149,19 @@ Correções:
 Testes alterados de propósito: a integração exigia erro para parâmetro desconhecido ou página negativa e agora exige que sejam ignorados. O E2E de erro e nova tentativa passou de `/cursos/` para `/favoritos/`, porque o catálogo deixou de depender da API.
 
 Validação local em Node 24: lint, tipos, build, 7 testes de dados, 60 de domínio e integração, 41 de navegador, smoke e varredura de segredos passaram.
+
+## 29/12/2026: ordem, filtros e textos da interface pública
+
+Mudanças:
+
+- A ordem padrão do catálogo mostra primeiro os cursos com inscrição aberta, em fluxo contínuo ou nas últimas 48 horas. A opção passou de "Relevância" para "Inscrições abertas primeiro".
+- Cada opção de filtro mostra quantos cursos tem, contados sobre o catálogo inteiro. Opção sem cursos fica desativada.
+- Os links "Alertas" só aparecem quando os alertas estão disponíveis.
+- A página não encontrada deixou de falar em protótipo com dados demonstrativos.
+- A página inicial trocou a frase de apresentação, a ficha sem escolaridade mínima diz isso por extenso e a seção de cursos relacionados some quando vazia.
+- "Lista de espera" e "Suspenso" deixaram de usar a cor de inscrição aberta.
+- Relatório, busca e prévia das operações em massa deixaram de falhar quando o mesmo editor faz login ao mesmo tempo. O erro apareceu no CI e tem teste de integração próprio.
+
+A frase "Versão preliminar para revisão antes do lançamento." dos Termos de Uso foi mantida, porque retirá-la depende de revisão jurídica.
+
+Validação local em Node 24: lint, tipos, build, 11 testes de dados, 60 de domínio e integração, 41 de navegador, smoke e varredura de segredos passaram.
