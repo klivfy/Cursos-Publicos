@@ -1436,7 +1436,39 @@ html {
 }
 
 .admin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap: var(--spacing-4);border:0;padding: 0}.admin-fields textarea{min-height:100px}.admin-list{display:grid;gap: 14px;margin-block: var(--spacing-6)}.admin-main pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size: var(--text-sm)}.admin-fields button{align-self:end;justify-self:start}.panel.spaced{margin-top: var(--spacing-6)}
-@media(max-width:650px){.admin-fields{grid-template-columns:1fr}.admin-header .top{flex-wrap:wrap}.admin-header nav.controls{gap: var(--spacing-4)}}
+@media(max-width:650px){.admin-fields{grid-template-columns:1fr}}
+
+.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+
+.admin-menu{display:flex;flex:1;min-width:0;align-items:center;justify-content:space-between;gap:var(--spacing-4)}
+.admin-menu nav.controls{flex-wrap:wrap;column-gap:var(--spacing-4)}
+.admin-menu nav a{display:inline-flex;align-items:center;min-height:44px}
+.admin-menu .formgrid,.admin-menu .admin-fields{display:block;margin:0}
+.admin-menu .formgrid p:empty{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.admin-menu-toggle{display:none}
+@media(max-width:900px){
+  .admin-header .top{flex-wrap:wrap;padding-block:var(--spacing-2)}
+  .admin-menu-toggle{display:inline-flex;align-items:center;min-height:44px;margin-left:auto}
+  .admin-menu{display:none;flex-basis:100%;flex-direction:column;align-items:flex-start;gap:var(--spacing-2)}
+  .admin-menu[data-open="true"]{display:flex}
+  .admin-menu nav.controls{flex-direction:column;align-items:flex-start;gap:0}
+}
+
+.admin-table{width:100%;margin-block:var(--spacing-6);border-collapse:collapse;border:1px solid var(--color-border);background:var(--color-surface);overflow-wrap:anywhere}
+.admin-table th,.admin-table td{padding:var(--spacing-3) var(--spacing-4);border-bottom:1px solid var(--color-border);text-align:left;vertical-align:top}
+.admin-table thead th{font-size:var(--text-sm);color:var(--color-text-secondary)}
+.admin-table tbody th a{display:inline-block;min-height:24px}
+.admin-table small{display:block;font-size:var(--text-sm);color:var(--color-text-secondary)}
+.admin-table details{display:inline-block;vertical-align:top;margin:0;padding:0;border:0}
+.admin-table summary{min-height:24px;margin:0;padding:0;cursor:pointer}
+.admin-table ul{margin:var(--spacing-2) 0 0;padding-left:var(--spacing-5)}
+@media(max-width:800px){
+  .admin-table,.admin-table tbody,.admin-table tr,.admin-table th,.admin-table td{display:block}
+  .admin-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .admin-table tr{padding:var(--spacing-3) var(--spacing-4);border-bottom:1px solid var(--color-border)}
+  .admin-table th,.admin-table td{padding:var(--spacing-1) 0;border:0}
+  .admin-table td::before{content:attr(data-label) ": ";font-weight:600}
+}
 
 .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 

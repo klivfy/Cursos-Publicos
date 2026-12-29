@@ -19,10 +19,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             Curso Público
           </a>
           {context ? (
-            <>
-              <AdminNav role={context.user.role} />
+            <AdminNav role={context.user.role}>
               <Logout csrf={context.csrf} />
-            </>
+            </AdminNav>
           ) : (
             <nav className="controls" aria-label="Administração">
               <a href="/admin/login/">Entrar</a>

@@ -1,6 +1,6 @@
 import type { Course } from "@prisma/client";
 import { evidenceFields, languageLabels } from "./evidence";
-import { formatDateTime } from "./labels";
+import { admissionMethodLabels, formatDateTime } from "./labels";
 
 export const publicationFields = {
   title: evidenceFields.title, summary: "Resumo", description: "Descrição",
@@ -35,8 +35,7 @@ export function comparePublication<K extends keyof Course>(course: Pick<Course, 
 
 const codes: Record<string, Record<string, string>> = {
   modality: { ONLINE: "On-line", IN_PERSON: "Presencial", HYBRID: "Híbrida" },
-  admissionMethod: { NONE: "Sem seleção", FIRST_COME: "Ordem de inscrição", LOTTERY: "Sorteio", UNKNOWN: "A confirmar",
-    ENTRANCE_EXAM: "Prova de ingresso", TEST: "Teste", INTERVIEW: "Entrevista", CURRICULUM_REVIEW: "Análise curricular", OTHER: "Outro" },
+  admissionMethod: admissionMethodLabels,
   languageCode: languageLabels,
 };
 

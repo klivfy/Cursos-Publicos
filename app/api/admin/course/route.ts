@@ -12,6 +12,7 @@ import {
   AppError,
 } from "../../../../src/lib/security";
 import { failure } from "../../../../src/lib/http";
+import { fromBrasiliaInput } from "../../../../src/modules/editorial/labels";
 const inputSchema = z
   .object({
     csrf: z.string(),
@@ -77,10 +78,8 @@ export async function POST(request: Request) {
                   "courseEnd",
                 ].includes(key)
               ? value
-                ? new Date(
-                    z.iso
-                      .datetime({ precision: -1 })
-                      .parse(String(value) + "Z"),
+                ? fromBrasiliaInput(
+                    z.iso.datetime({ precision: -1 }).parse(String(value) + "Z").slice(0, -1),
                   ).toISOString()
                 : null
               : value;

@@ -1,7 +1,7 @@
 import type { EditorialStatus, Prisma } from "@prisma/client";
 import { database } from "../../lib/database";
 import { adminPageSize, scopeCourses, scopeDuplicates, scopeReports, scopeSources, type EditorialScope } from "./scope";
-import { blockedCourses, blockerFilter, courseListSelect } from "./queue";
+import { blockedCourses, blockerFilter, inWorkQueue, listedCourse, workIssues, workSelect } from "./queue";
 
 const publishedCourse = { publishedAt: { not: null }, archivedAt: null } satisfies Prisma.CourseWhereInput;
 export const failedSource = { lastErrorMessage: { not: null } } satisfies Prisma.SourceWhereInput;
@@ -42,11 +42,15 @@ export async function editorialCourses(scope: EditorialScope, q: string, status:
     const [total, items] = await Promise.all([
       tx.course.count({ where }),
       tx.course.findMany({
-        where, select: courseListSelect, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+        where, select: workSelect, orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
         take: adminPageSize, skip: offset,
       }),
     ]);
-    return { total, rows: items.map((row) => ({ ...row, issues: [] as string[] })) };
+    const now = new Date();
+    return {
+      total,
+      rows: items.map((row) => listedCourse(row, inWorkQueue(row) ? workIssues(row, now).map(({ message }) => message) : null)),
+    };
   }, snapshot);
 }
 export async function editorialDetail(id: string) {
@@ -77,4 +81,14 @@ export async function editorialDetail(id: string) {
     select: { id: true, name: true },
   });
   return { course, raw, institutions };
+}
+
+/** Próximo rascunho na mesma situação, em ordem fixa, para revisar em sequência. */
+export async function nextInQueue(course: { id: string; demo: boolean; editorialStatus: EditorialStatus }) {
+  if (!inWorkQueue({ ...course, demo: false })) return null;
+  const where = { editorialStatus: course.editorialStatus, demo: course.demo };
+  const first = (id: Prisma.StringFilter) =>
+    database().course.findFirst({ where: { ...where, id }, orderBy: { id: "asc" }, select: { id: true } });
+  const next = await first({ gt: course.id }) ?? await first({ not: course.id });
+  return next?.id ?? null;
 }

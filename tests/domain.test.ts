@@ -8,6 +8,7 @@ import {
   publicationIssues,
   type Eligibility,
 } from "../src/modules/courses/rules";
+import { fromBrasiliaInput, toBrasiliaInput } from "../src/modules/editorial/labels";
 const course: Eligibility = {
   free: true,
   officialUrl: "https://www.escolavirtual.gov.br/curso/1",
@@ -147,4 +148,12 @@ test("Neon limita conexões na Vercel e preserva o endereço direto", () => {
   assert.equal(runtimeDatabaseUrl(pooled, false), pooled);
   const direct = pooled.replace("-pooler", "");
   assert.equal(runtimeDatabaseUrl(direct, true), direct);
+});
+
+test("campos de data do painel usam o horário de Brasília", () => {
+  const end = new Date("2026-12-01T02:59:00Z");
+  assert.equal(toBrasiliaInput(end), "2026-11-30T23:59");
+  assert.equal(fromBrasiliaInput("2026-11-30T23:59").toISOString(), end.toISOString());
+  // Antes de 2019 havia horário de verão.
+  assert.equal(fromBrasiliaInput("2018-12-01T12:00").toISOString(), "2018-12-01T14:00:00.000Z");
 });

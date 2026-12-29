@@ -7,6 +7,15 @@ import { requireAdmin } from "../../../src/modules/authentication/context";
 import { editorialCourses } from "../../../src/modules/editorial/queries";
 import { listManualReviewSources } from "../../../src/modules/sources/service";
 import { ActionForm } from "../components";
+function Blockers({ issues }: { issues: string[] | null }) {
+  if (!issues) return <>Não se aplica</>;
+  if (issues.length < 2) return <>{issues[0] ?? "Nenhum"}</>;
+  return <details>
+    <summary>{issues.length} bloqueios</summary>
+    <ul>{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>
+  </details>;
+}
+
 export default async function Courses({
   searchParams,
 }: {
@@ -114,18 +123,30 @@ export default async function Courses({
         </div>
       </form>
       <ResultCount count={courses.total} singular="curso encontrado" plural="cursos encontrados" />
-      <div className="admin-list">
-        {courses.rows.map((course) => (
-          <article className="panel" key={course.id}>
-            <h2><a href={`/admin/cursos/${course.id}/`}>{course.title}</a></h2>
-            <p>{course.institution.name} · {course.source.name} · {editorialStatusLabels[course.editorialStatus]}
-              {course.demo && " · Demonstração"}
-              {course.publishedAt && !course.archivedAt && " · Publicação vigente"}
-            </p>
-            {course.issues.length > 0 && <ul>{course.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
-          </article>
-        ))}
-      </div>
+      {courses.rows.length > 0 && (
+        <table className="admin-table" role="table">
+          <caption className="visually-hidden">Cursos encontrados</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              {["Título", "Instituição", "Situação", "Bloqueio"].map((name) => <th key={name} role="columnheader" scope="col">{name}</th>)}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {courses.rows.map((course) => (
+              <tr role="row" key={course.id}>
+                <th role="rowheader" scope="row"><a href={`/admin/cursos/${course.id}/`}>{course.title}</a></th>
+                <td role="cell" data-label="Instituição">{course.institution.name}<small>{course.source.name}</small></td>
+                <td role="cell" data-label="Situação">
+                  {editorialStatusLabels[course.editorialStatus]}
+                  {course.demo && <small>Demonstração</small>}
+                  {course.publishedAt && !course.archivedAt && <small>Publicação vigente</small>}
+                </td>
+                <td role="cell" data-label="Bloqueio"><Blockers issues={course.issues} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {!courses.rows.length && <p>Nenhum curso encontrado nesta página.</p>}
       <ListPagination path="/admin/cursos/" total={courses.total} page={page}
         params={{ ...scope, q, status, bloqueio: blocker, publicacao: published ? "vigente" : undefined, ausente: missing ? "sim" : undefined }} />

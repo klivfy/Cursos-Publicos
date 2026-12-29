@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { admissionLabel, publicationIssues, registrationStatus } from "./rules";
+import { registrationStatusLabels } from "../editorial/labels";
 
 const optionalDate = z.iso.datetime({ offset: true }).nullable().optional();
 const snapshotSchema = z.object({
@@ -90,16 +91,6 @@ export function present(row: PublishedRow, now = new Date()) {
     new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(
       new Date(value),
     );
-  const statuses = {
-    UPCOMING: "Abre em breve",
-    OPEN: "Inscrições abertas",
-    CLOSING_SOON: "Últimas 48 horas",
-    CONTINUOUS: "Fluxo contínuo",
-    WAITLIST: "Lista de espera",
-    CLOSED: "Encerrado",
-    SUSPENDED: "Suspenso",
-    UNCONFIRMED: "Informação a confirmar",
-  };
   const areas = [
     "Tecnologia",
     "Comunicação",
@@ -121,7 +112,7 @@ export function present(row: PublishedRow, now = new Date()) {
       c.modality
     ],
     art: Math.max(0, areas.indexOf(c.knowledgeArea)),
-    status: statuses[status],
+    status: registrationStatusLabels[status],
     entry: admissionLabel(c),
     certificate: c.certificate,
     certificateFree: c.certificateFree ?? null,

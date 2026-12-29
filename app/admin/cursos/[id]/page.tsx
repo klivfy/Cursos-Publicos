@@ -1,7 +1,9 @@
 import { comparePublication, detailPublicationFields, formatComparisonValue } from "../../../../src/modules/editorial/comparison";
-import { editorialStatusLabels, formatDateTime } from "../../../../src/modules/editorial/labels";
+import {
+  admissionMethodLabels, editorialStatusLabels, formatDateTime, registrationStatusLabels, toBrasiliaInput,
+} from "../../../../src/modules/editorial/labels";
 import { requireAdmin } from "../../../../src/modules/authentication/context";
-import { editorialDetail } from "../../../../src/modules/editorial/queries";
+import { editorialDetail, nextInQueue } from "../../../../src/modules/editorial/queries";
 import { isCurrentAutomaticChange } from "../../../../src/modules/editorial/service";
 import { publicationIssues } from "../../../../src/modules/courses/rules";
 import { ActionForm } from "../../components";
@@ -36,8 +38,10 @@ const historyOrigins: Record<string, string> = { EDITORIAL: "Revisão editorial"
 
 export default async function Course({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user, csrf } = await requireAdmin();
   const { course: c, raw, institutions } = await editorialDetail((await params).id);
@@ -51,11 +55,17 @@ export default async function Course({
     </>
   );
   const differences = comparePublication(c, detailPublicationFields);
+  const next = await nextInQueue(c);
+  const nextHref = next ? `/admin/cursos/${next}/?anterior=${encodeURIComponent(c.id)}` : undefined;
+  const { anterior } = await searchParams;
   return (
     <>
       <p>
         <a href="/admin/cursos/">Cursos</a> / Revisão
       </p>
+      {typeof anterior === "string" && (
+        <p role="status">Alteração registrada no curso anterior. <a href={`/admin/cursos/${encodeURIComponent(anterior)}/`}>Voltar a ele</a></p>
+      )}
       <h1>{c.title}</h1>
       <p>
         {editorialStatusLabels[c.editorialStatus]} · versão {c.version}
@@ -68,7 +78,7 @@ export default async function Course({
           Você pode salvar a revisão parcial e completar os dados pendentes
           depois.
         </p>
-        <ActionForm action="/api/admin/course/">
+        <ActionForm action="/api/admin/course/" nextHref={nextHref}>
           {fields}
           <input type="hidden" name="action" value="edit" />
           <label>
@@ -145,19 +155,7 @@ export default async function Course({
           <label>
             Forma de ingresso
             <select name="admissionMethod" defaultValue={c.admissionMethod}>
-              {[
-                "NONE",
-                "FIRST_COME",
-                "LOTTERY",
-                "ENTRANCE_EXAM",
-                "TEST",
-                "CURRICULUM_REVIEW",
-                "INTERVIEW",
-                "OTHER",
-                "UNKNOWN",
-              ].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
+              {Object.entries(admissionMethodLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
             </select>
           </label>
           <label>
@@ -184,26 +182,15 @@ export default async function Course({
               name="registrationStatus"
               defaultValue={c.registrationStatus}
             >
-              {[
-                "UPCOMING",
-                "OPEN",
-                "CLOSING_SOON",
-                "CONTINUOUS",
-                "WAITLIST",
-                "CLOSED",
-                "SUSPENDED",
-                "UNCONFIRMED",
-              ].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
+              {Object.entries(registrationStatusLabels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
             </select>
           </label>
           <label>
-            Inscrições até (UTC)
+            Inscrições até (horário de Brasília)
             <input
               type="datetime-local"
               name="registrationEnd"
-              defaultValue={c.registrationEnd?.toISOString().slice(0, 16) || ""}
+              defaultValue={c.registrationEnd ? toBrasiliaInput(c.registrationEnd) : ""}
             />
           </label>
           <label>
@@ -234,11 +221,11 @@ export default async function Course({
             />
           </label>
           <label>
-            Verificado em (UTC)
+            Verificado em (horário de Brasília)
             <input
               name="verifiedAt"
               type="datetime-local"
-              defaultValue={c.verifiedAt?.toISOString().slice(0, 16) || ""}
+              defaultValue={c.verifiedAt ? toBrasiliaInput(c.verifiedAt) : ""}
             />
           </label>
           <label>
@@ -303,11 +290,11 @@ export default async function Course({
             ] as const
           ).map(([name, label]) => (
             <label key={name}>
-              {label} (UTC)
+              {label} (horário de Brasília)
               <input
                 name={name}
                 type="datetime-local"
-                defaultValue={c[name]?.toISOString().slice(0, 16) || ""}
+                defaultValue={c[name] ? toBrasiliaInput(c[name]) : ""}
               />
             </label>
           ))}
@@ -316,6 +303,7 @@ export default async function Course({
             <input name="reason" required maxLength={500} />
           </label>
           <button className="btn">Salvar rascunho</button>
+          {nextHref && <button className="outline" data-next="">Salvar e abrir o próximo</button>}
         </ActionForm>
       </section>
       <section className="panel spaced">
@@ -344,7 +332,7 @@ export default async function Course({
             </p>
           )}
         </section>
-        <ActionForm action="/api/admin/course/" waitForHydration>
+        <ActionForm action="/api/admin/course/" nextHref={nextHref} waitForHydration>
           {fields}
           <label>
             Ação
@@ -373,6 +361,7 @@ export default async function Course({
             Conferi as informações e confirmo esta decisão.
           </label>
           <button className="btn">Registrar decisão</button>
+          {nextHref && <button className="outline" data-next="">Registrar e abrir o próximo</button>}
         </ActionForm>
       </section>
       <section className="panel spaced" aria-labelledby="publication-comparison">
@@ -423,7 +412,7 @@ export default async function Course({
         )}
         {raw.map((r) => (
           <details key={r.id}>
-            <summary>Coletado em {r.fetchedAt.toISOString()}</summary>
+            <summary>Coletado em {formatDateTime(r.fetchedAt)}</summary>
             <pre>{JSON.stringify(r.rawData, null, 2)}</pre>
           </details>
         ))}
