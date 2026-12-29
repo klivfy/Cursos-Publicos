@@ -82,8 +82,10 @@ function render(updateMarkup = true) {
                   "Página indisponível",
                   "Volte ao catálogo para continuar.",
                 );
-  document.title =
-    (main.querySelector("h1")?.textContent || "Cursos") + " | Curso Público";
+  // Página aproveitada do servidor mantém o título que veio com ela.
+  if (updateMarkup)
+    document.title =
+      (main.querySelector("h1")?.textContent || "Cursos") + " | Curso Público";
   bindForms();
   const sort = document.querySelector("#sort");
   if (sort)
@@ -110,6 +112,8 @@ function notify(s) {
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
+  if (b.hasAttribute("data-share")) await share();
+  if (b.hasAttribute("data-undo-favorites")) await undoClear();
   if (b.dataset.open) {
     const d = document.getElementById(b.dataset.open);
     d.showModal();
@@ -140,17 +144,19 @@ document.addEventListener("click", async (e) => {
     const command = clear ? { action: "clear" }
       : copy ? { action: "import", slugs }
       : { action: "set", slug, saved: !saved.includes(slug) };
+    const previous = saved;
     await saveAccountFavorites(command);
+    if (clear && !saved.length) offerUndo(previous);
     return;
   }
   if (b.hasAttribute("data-clear-favorites")) {
     try {
+      const previous = saved;
       localStorage.removeItem("cp-favoritos");
       saved = localFavorites = [];
       updateFavoriteCount();
       render();
-      main.querySelector(".btn")?.focus();
-      notify("Favoritos apagados deste navegador.");
+      offerUndo(previous);
     } catch {
       notify("Não foi possível apagar os favoritos neste navegador.");
     }
@@ -180,6 +186,51 @@ document.addEventListener("click", async (e) => {
     );
   }
 });
+async function share() {
+  const url = location.origin + location.pathname;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: main.querySelector("h1")?.textContent, url });
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    notify("Link copiado.");
+  } catch (error) {
+    // Fechar a janela de compartilhamento não é falha.
+    if (error?.name !== "AbortError") notify("Não foi possível compartilhar. Copie o endereço da página.");
+  }
+}
+
+// O aviso fica na página até a pessoa sair: não some sozinho.
+let cleared = [];
+function offerUndo(slugs) {
+  if (!slugs.length) return;
+  cleared = slugs;
+  const notice = document.createElement("div");
+  notice.className = "wrap notice undo";
+  notice.setAttribute("role", "status");
+  notice.innerHTML = `<span>Favoritos apagados.</span> <button type="button" class="outline" data-undo-favorites>Desfazer</button>`;
+  main.prepend(notice);
+  notice.querySelector("button").focus();
+}
+
+async function undoClear() {
+  const slugs = cleared;
+  if (accountCsrf) {
+    await saveAccountFavorites({ action: "import", slugs: slugs.slice(0, 100) });
+    return;
+  }
+  saved = localFavorites = slugs;
+  try {
+    localStorage.setItem("cp-favoritos", JSON.stringify(slugs));
+  } catch {
+    notify("Favoritos restaurados apenas nesta sessão.");
+  }
+  updateFavoriteCount();
+  await load();
+  main.querySelector("h1")?.focus();
+}
+
 function updateFavoriteButton(button, on) {
   const title = button.closest("article")?.querySelector("h3")?.textContent
     || data.find((course) => course.slug === button.dataset.fav)?.title

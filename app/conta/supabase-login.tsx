@@ -17,6 +17,7 @@ export function SupabaseLogin({ email, phone, signup }: {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -24,6 +25,7 @@ export function SupabaseLogin({ email, phone, signup }: {
     if (busy || (sent && method === "email")) return;
     setBusy(true);
     setMessage("");
+    setFailed(false);
     try {
       const supabase = createClient();
       if (!sent) {
@@ -61,6 +63,7 @@ export function SupabaseLogin({ email, phone, signup }: {
         });
         const result = await response.json();
         if (!response.ok) {
+          setFailed(true);
           setMessage(result.error || "Não foi possível entrar. Tente novamente.");
           return;
         }
@@ -68,6 +71,7 @@ export function SupabaseLogin({ email, phone, signup }: {
         return;
       }
     } catch (error) {
+      setFailed(true);
       setMessage(
         isAuthError(error) && error.status === 429
           ? "Muitas tentativas. Aguarde alguns minutos e tente novamente."
@@ -173,7 +177,8 @@ export function SupabaseLogin({ email, phone, signup }: {
           )}
         </form>
       </div>
-      <p ref={status} tabIndex={-1} role="status" aria-live="polite">
+      <p ref={status} tabIndex={-1} role="status" aria-live="polite"
+        className={!message ? undefined : failed ? "formmsg error" : "formmsg"}>
         {message}
       </p>
     </section>

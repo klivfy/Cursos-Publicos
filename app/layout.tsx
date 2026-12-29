@@ -1,10 +1,13 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { pageMetadata, siteDescription, siteName, siteUrl } from "../src/lib/site";
 import "./tailwind.css";
-export const metadata = {
-  title: "Curso Público",
-  description:
-    "Encontre cursos gratuitos de instituições públicas brasileiras.",
-};
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: siteUrl(),
+    ...pageMetadata(siteName, siteDescription, "./"),
+  };
+}
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="pt-BR">

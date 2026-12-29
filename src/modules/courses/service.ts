@@ -190,6 +190,11 @@ export async function publishedDetail(slug: string, now = new Date()) {
   const [result] = await publishedBySlugs([slug], now);
   return result ?? null;
 }
+export async function publishedSitemap(now = new Date()) {
+  return database().$queryRaw<{ slug: string; publishedAt: Date | null }[]>(
+    Prisma.sql`${base(now)} SELECT d->>'slug' AS slug,"publishedAt" FROM items WHERE status NOT IN ('Encerrado','Suspenso') ORDER BY d->>'slug' LIMIT 50000`,
+  );
+}
 // Compatibility for internal callers established in the foundation.
 export async function listPublished(input: unknown, now = new Date()) {
   const data = z

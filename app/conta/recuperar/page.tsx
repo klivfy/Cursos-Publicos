@@ -1,13 +1,16 @@
+import { PublicChrome } from "../../public-site/page-chrome";
 import { AccountForm } from "../form";
 import { accountMailMode } from "../../../src/modules/public-account/mail";
 import { publicAuthMethods } from "../../../src/modules/public-account/methods";
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Recuperar acesso | Curso Público" };
 export default async function Recuperar() {
   const enabled = accountMailMode() !== null;
   const methods = await publicAuthMethods();
   const passwordless = methods.email || methods.phone;
   return (
-    <main className="wrap page">
+    <PublicChrome section="conta">
+    <div className="wrap page account-entry">
       <h1>Recuperar acesso</h1>
       <p>
         {enabled
@@ -36,6 +39,7 @@ export default async function Recuperar() {
         <a href="/conta/login/">Voltar para entrar</a>
       </p>
       <a href="/cursos/">Voltar ao catálogo</a>
-    </main>
+    </div>
+    </PublicChrome>
   );
 }

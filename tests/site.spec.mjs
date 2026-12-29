@@ -67,6 +67,60 @@ test("identidade institucional e documentos públicos funcionam sem consultar o 
     "um projeto da Klivfy Tecnologia",
   );
 });
+test("cada página pública tem título, descrição, prévia e ícone próprios", async ({ page, request }) => {
+  const head = async (route) => {
+    await visit(page, route);
+    return page.evaluate(() => ({
+      title: document.title,
+      description: document.querySelector('meta[name="description"]').content,
+      image: document.querySelector('meta[property="og:image"]').content,
+      canonical: document.querySelector('link[rel="canonical"]').href,
+    }));
+  };
+  const home = await head("/");
+  const course = await head(detail);
+  expect(home.title).toBe("Curso Público: cursos gratuitos de instituições públicas");
+  expect(course.title).toBe("Introdução à programação com Python | Curso Público");
+  expect(course.description).toContain("Curso gratuito on-line de");
+  expect(course.description).not.toBe(home.description);
+  expect(new URL(course.canonical).pathname).toBe(detail);
+  for (const image of [home.image, course.image]) {
+    const response = await request.get(new URL(image).pathname);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/png");
+  }
+  expect((await request.get("/og/curso-que-nao-existe/")).status()).toBe(404);
+  expect((await request.get("/favicon.ico")).status()).toBe(200);
+
+  await visit(page, detail);
+  const data = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+  expect(data["@type"]).toBe("Course");
+  expect(data.name).toBe("Introdução à programação com Python");
+
+  const sitemap = await request.get("/sitemap.xml");
+  expect(sitemap.status()).toBe(200);
+  expect(await sitemap.text()).toContain(detail);
+});
+
+test("compartilhar copia o link e apagar favoritos pode ser desfeito", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined }));
+  await visit(page, detail);
+  await page.getByRole("button", { name: "Compartilhar" }).click();
+  await expect(page.locator("#toast")).toHaveText("Link copiado.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(page.url());
+
+  await page.getByRole("button", { name: "Salvar nos favoritos" }).click();
+  await visit(page, "/favoritos/");
+  await page.getByRole("button", { name: "Apagar todos os favoritos" }).click();
+  const undo = page.getByRole("button", { name: "Desfazer" });
+  await expect(undo).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+  await undo.press("Enter");
+  await expect(page.locator(".course")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Favoritos 1", exact: true })).toBeVisible();
+});
+
 test("busca, filtros, favoritos e relato", async ({ page }) => {
   await visit(page, "/");
   await page.getByLabel("O que você quer aprender?").fill("python");

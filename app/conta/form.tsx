@@ -14,6 +14,7 @@ export function AccountForm({
 }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const status = useRef<HTMLParagraphElement>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,6 +25,7 @@ export function AccountForm({
       data.token =
         new URLSearchParams(location.hash.slice(1)).get("token") || "";
     setBusy(true);
+    setFailed(false);
     try {
       const response = await fetch(action, {
         method: "POST",
@@ -32,6 +34,7 @@ export function AccountForm({
       });
       const result = await response.json();
       setMessage(result.message || result.error || "Confira os campos.");
+      setFailed(!response.ok);
       if (response.ok && redirect) {
         location.assign(redirect);
         return;
@@ -40,6 +43,7 @@ export function AccountForm({
         history.replaceState(null, "", location.pathname);
     } catch {
       setMessage("Não foi possível conectar. Tente novamente.");
+      setFailed(true);
     } finally {
       setBusy(false);
       status.current?.focus();
@@ -50,7 +54,8 @@ export function AccountForm({
       <fieldset className="full admin-fields" disabled={busy}>
         {children}
       </fieldset>
-      <p ref={status} tabIndex={-1} role="status" aria-live="polite">
+      <p ref={status} tabIndex={-1} role="status" aria-live="polite"
+        className={busy ? undefined : failed ? "formmsg error full" : message ? "formmsg full" : undefined}>
         {busy ? "Aguarde…" : message}
       </p>
     </form>

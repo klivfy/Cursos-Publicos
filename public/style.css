@@ -835,6 +835,28 @@ summary {
   position: sticky;
   top: 18px;
 }
+.notice.undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-5);
+}
+.wrap.account-entry {
+  max-width: 25rem;
+}
+.account-entry form {
+  margin-bottom: var(--spacing-4);
+}
+.account-entry .formgrid,
+.account-entry .admin-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+.account-entry .formgrid .btn,
+.account-entry .admin-fields .btn {
+  justify-self: stretch;
+}
 .enroll .notice + .btn {
   margin-top: var(--spacing-3);
 }

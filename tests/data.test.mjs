@@ -6,7 +6,7 @@ import { cleanQuery, searchWords } from "../public/js/catalog-query.js";
 import { detail, editorial } from "../public/js/pages.js";
 import { privacyNotice } from "../public/js/privacy.js";
 import { shell } from "../public/js/shell.js";
-import { status } from "../public/js/ui.js";
+import { gateUntilReady, status } from "../public/js/ui.js";
 const data = JSON.parse(
   readFileSync(new URL("../public/cursos.json", import.meta.url)),
 );
@@ -107,4 +107,12 @@ test("filtros do servidor mostram contagem e desativam opção vazia", () => {
 test("lista de espera e suspenso não usam a cor de inscrição aberta", () => {
   assert.match(status({ status: "Lista de espera" }), /status s6/);
   assert.match(status({ status: "Suspenso" }), /status s7/);
+});
+test("a ficha oferece compartilhar, desabilitado até o script assumir", () => {
+  const course = {
+    slug: "a", title: "A", institution: "I", sigla: "I", area: "Dados", mode: "On-line",
+    city: "-", status: "Fluxo contínuo", entry: "Sem seleção", education: "Não informada",
+    deadline: "Sem prazo final", url: "https://example.test/", verified: "01/01/2026",
+  };
+  assert.match(gateUntilReady(detail(course, [], [])), /<button disabled data-js-only class="outline" data-share>/);
 });
