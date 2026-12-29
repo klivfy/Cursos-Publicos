@@ -378,6 +378,46 @@ test("cadastro manual preserva evidência e mantém o curso em revisão", async 
   ).toBe(404);
   expect((await create({})).status()).toBe(409);
 });
+test("revisão em sequência e menu do painel no celular", async ({ page }) => {
+  await login(page, process.env.E2E_EDITOR_EMAIL);
+  await page.goto("/admin/cursos/");
+  await page.getByText("Cadastrar rascunho", { exact: true }).click();
+  const form = page.locator("form").filter({ has: page.getByLabel("Fonte oficial") });
+  const csrf = await form.locator('[name="csrf"]').getAttribute("value");
+  const sourceId = await form.locator('[name="sourceId"]').inputValue();
+  const origin = process.env.BASE_URL || "http://127.0.0.1:3000";
+  const ids = [];
+  for (const externalId of ["sequencia-um", "sequencia-dois"]) {
+    const response = await page.request.post("/api/admin/course/create/", {
+      headers: { origin },
+      data: {
+        csrf, sourceId, externalId, title: "Rascunho da " + externalId, knowledgeArea: "Comunicação",
+        officialUrl: "https://cursosmooc.cps.sp.gov.br/", observation: "Rascunho sintético da revisão em sequência.",
+      },
+    });
+    ids.push((await response.json()).id);
+  }
+
+  await page.goto(`/admin/cursos/${ids[0]}/`);
+  await page.getByLabel("Justificativa", { exact: true }).fill("Revisão em sequência");
+  await page.getByRole("button", { name: "Salvar e abrir o próximo" }).click();
+  await expect(page).toHaveURL(new RegExp("anterior=" + ids[0]));
+  expect(page.url()).not.toContain(`/admin/cursos/${ids[0]}/`);
+  await expect(page.getByRole("status").filter({ hasText: "Alteração registrada no curso anterior" })).toBeVisible();
+  await page.getByRole("link", { name: "Voltar a ele" }).click();
+  await expect(page.getByText(/Em revisão · versão 2/)).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 760 });
+  const nav = page.getByRole("navigation", { name: "Administração" });
+  await expect(nav).toBeHidden();
+  const menu = page.getByRole("button", { name: "Menu" });
+  await menu.click();
+  await expect(nav.getByRole("link", { name: "Duplicatas" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sair", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(menu).toBeFocused();
+});
 test("acessibilidade e layout administrativo", async ({ page }) => {
   await login(page);
   for (const route of [
@@ -387,6 +427,7 @@ test("acessibilidade e layout administrativo", async ({ page }) => {
     "/admin/relatos/",
     "/admin/duplicatas/",
     "/admin/usuarios/",
+    "/admin/auditoria/",
   ]) {
     await page.goto(route);
     await page.getByRole("heading", { level: 1 }).waitFor();
@@ -494,7 +535,7 @@ test("rascunho incompleto acessível, bloqueio, publicação e arquivamento", as
   await page
     .getByLabel("Evidência da oferta")
     .fill("Exemplo de inscrição direta, fictício e usado apenas no teste.");
-  await page.getByLabel("Verificado em (UTC)").fill("2026-11-27T11:00");
+  await page.getByLabel("Verificado em (horário de Brasília)").fill("2026-11-27T11:00");
   await page.getByRole("combobox", { name: "Certificado", exact: true }).selectOption("true");
   await page.getByLabel("Emissão do certificado").selectOption("true");
   await page
@@ -504,6 +545,8 @@ test("rascunho incompleto acessível, bloqueio, publicação e arquivamento", as
   await expect(
     check.getByText(/Campos obrigatórios preenchidos/),
   ).toBeVisible();
+  // O horário digitado em Brasília volta igual depois de salvo.
+  await expect(page.getByLabel("Verificado em (horário de Brasília)")).toHaveValue("2026-11-27T11:00");
 
   const path = "/api/courses/oferta-e2e-revisao-progressiva/";
   await decision("approve");
@@ -555,11 +598,13 @@ test("painel por instituição e fonte reconcilia indicadores, bloqueios, compar
       await page.getByRole("link", { name: "Próxima página" }).press("Enter");
       await expect(page.getByText("Página 2 de 2")).toBeVisible();
       await expect(page.getByText("34 cursos encontrados", { exact: true })).toBeVisible();
-      await expect(page.locator(".admin-list article")).toHaveCount(4);
+      await expect(page.locator(".admin-table tbody tr")).toHaveCount(4);
     }
     await page.goto(scopedDashboard);
   }
 
+  // A 320 px os links do painel ficam atrás do botão "Menu".
+  await page.getByRole("button", { name: "Menu" }).press("Enter");
   await page.getByRole("link", { name: "Auditoria", exact: true }).press("Enter");
   await page.locator('select[name="acao"]').selectOption("edit");
   await page.locator('select[name="entidade"]').selectOption("Course");
@@ -567,7 +612,7 @@ test("painel por instituição e fonte reconcilia indicadores, bloqueios, compar
   await page.getByRole("button", { name: "Buscar eventos" }).press("Enter");
   await expect(page.getByText("33 eventos encontrados", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Próxima página" }).press("Enter");
-  await expect(page.locator(".audit-results li")).toHaveCount(3);
+  await expect(page.locator(".audit-results tbody tr")).toHaveCount(3);
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.locator("main")).not.toContainText("metadado privado de teste");

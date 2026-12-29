@@ -48,7 +48,10 @@ export default async function Duplicates({ searchParams }: { searchParams: Promi
               </li>
             ))}
           </ul>
-          <pre>{JSON.stringify(r.reasons, null, 2)}</pre>
+          <h3>Motivos da sugestão</h3>
+          {Array.isArray(r.reasons) && r.reasons.length > 0
+            ? <ul>{r.reasons.map((reason) => <li key={String(reason)}>{String(reason)}</li>)}</ul>
+            : <p>Sem motivo registrado.</p>}
           {user.role !== "OPERATOR" && (
             <ActionForm action="/api/admin/duplicate/">
               <input type="hidden" name="csrf" value={csrf} />

@@ -7,6 +7,7 @@ export function ActionForm({
   courseCreated = false,
   readLinkToken = false,
   redirect,
+  nextHref,
   waitForHydration = false,
 }: {
   action: string;
@@ -15,6 +16,8 @@ export function ActionForm({
   courseCreated?: boolean;
   readLinkToken?: boolean;
   redirect?: string;
+  /** Destino do botão marcado com data-next, depois de registrar. */
+  nextHref?: string;
   waitForHydration?: boolean;
 }) {
   const [message, setMessage] = useState(""),
@@ -25,6 +28,7 @@ export function ActionForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    const openNext = (event.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-next");
     setBusy(true);
     setMessage("");
     const data = Object.fromEntries(new FormData(form).entries());
@@ -44,7 +48,8 @@ export function ActionForm({
       }
       setMessage(result.message || "Alteração registrada.");
       if (readLinkToken) history.replaceState(null, "", location.pathname);
-      if (redirect) location.assign(redirect);
+      if (openNext && nextHref) location.assign(nextHref);
+      else if (redirect) location.assign(redirect);
       else if (action === "/api/auth/login/") location.assign("/admin/");
       else if (action === "/api/auth/logout/") location.assign("/admin/login/");
       else if (courseCreated && typeof result.id === "string")

@@ -180,3 +180,18 @@ Mudanças:
 O teste de navegador da conta mudou de propósito: com o cabeçalho, o teclado chega ao formulário pelo atalho "Pular para o conteúdo".
 
 Validação local em Node 24: lint, tipos, build, 12 testes de dados, 61 de domínio e integração, 43 de navegador, smoke e varredura de segredos passaram. A prévia no WhatsApp e o botão de compartilhar em aparelho real não foram testados.
+
+## 29/12/2026: painel editorial
+
+Mudanças:
+
+- A edição de curso mostra forma de ingresso e situação da inscrição em português. Os campos de data usam o horário de Brasília e são convertidos para UTC ao salvar. Antes, o campo era em UTC.
+- O cabeçalho do painel alinha o botão "Sair". Abaixo de 900 px, os links e o "Sair" ficam atrás do botão "Menu", que fecha com Esc.
+- A tela de duplicatas lista os motivos ou diz "Sem motivo registrado".
+- Cursos e auditoria viraram tabelas, que no celular empilham as linhas com o nome de cada coluna. A coluna de bloqueio passou a aparecer mesmo sem filtro, para rascunhos em trabalho.
+- O painel abre pela fila de trabalho. Os números do catálogo e o filtro vêm depois.
+- A ficha editorial ganhou "Salvar e abrir o próximo" e "Registrar e abrir o próximo". O próximo é outro rascunho na mesma situação, em ordem fixa, sem considerar os filtros de instituição e fonte.
+
+Três testes de navegador mudaram de propósito: o rótulo do campo de verificação, os seletores das duas tabelas e a abertura do menu a 320 px.
+
+Validação local em Node 24: lint, tipos, build, 12 testes de dados, 62 de domínio e integração, 44 de navegador, smoke e varredura de segredos passaram. Leitores de tela e aparelho real não foram testados.

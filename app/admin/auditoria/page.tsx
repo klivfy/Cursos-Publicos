@@ -59,13 +59,26 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       </p>}
       {result.total > 1000 && <p>Refine os filtros para exportar até 1.000 eventos.</p>}
       {result.rows.length > 0 && <p className="fine">Horários exibidos em Brasília. O CSV registra horários em UTC.</p>}
-      <ul className="admin-list audit-results" role="list">
-        {result.rows.map((row) => <li key={row.id} className="panel">
-          <h2>{row.action}</h2>
-          <p>{row.entity} · <time dateTime={row.createdAt.toISOString()}>{formatDateTime(row.createdAt)}</time></p>
-          {row.reference && <p>Referência <code>{row.reference}</code></p>}
-        </li>)}
-      </ul>
+      {result.rows.length > 0 && (
+        <table className="admin-table audit-results" role="table">
+          <caption className="visually-hidden">Eventos de auditoria</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              {["Quando", "Ação", "Entidade", "Referência"].map((name) => <th key={name} role="columnheader" scope="col">{name}</th>)}
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {result.rows.map((row) => (
+              <tr role="row" key={row.id}>
+                <th role="rowheader" scope="row"><time dateTime={row.createdAt.toISOString()}>{formatDateTime(row.createdAt)}</time></th>
+                <td role="cell" data-label="Ação">{auditActions[row.action] ?? row.action}</td>
+                <td role="cell" data-label="Entidade">{auditEntities[row.entity] ?? row.entity}</td>
+                <td role="cell" data-label="Referência">{row.reference ? <code>{row.reference}</code> : "Sem referência"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {!result.rows.length && <p>Nenhum evento nesta página.</p>}
       <ListPagination path="/admin/auditoria/" params={search} page={filters.page} total={result.total} />
     </>}
