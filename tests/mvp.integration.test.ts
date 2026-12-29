@@ -766,6 +766,18 @@ test("segurança, importação e formulários com persistência real", async (t)
           assert.equal(tolerant.total, plain.total, query);
           assert.equal(tolerant.page, 1, query);
         }
+        const open = ["Inscrições abertas", "Fluxo contínuo", "Últimas 48 horas"];
+        const ranks = plain.items.map((c) => (open.includes(c.status) ? 0 : 1));
+        assert.deepEqual(ranks, [...ranks].sort(), "abertos primeiro");
+        const facet = (key: string, value: string) =>
+          plain.facets.find((f) => f.key === key && f.value === value)?.count;
+        const withCertificate = await catalogQuery(
+          new URLSearchParams({ certificate: "Com certificado" }),
+          now,
+        );
+        assert.equal(facet("certificate", "Com certificado"), withCertificate.total);
+        const short = await catalogQuery(new URLSearchParams({ hours: "30" }), now);
+        assert.equal(facet("hours", "30") ?? 0, short.total);
         const beyond = await catalogQuery(new URLSearchParams("p=999"), now);
         assert.equal(beyond.page, Math.ceil(plain.total / 6));
         assert.ok(beyond.items.length > 0);

@@ -25,6 +25,10 @@ if (!root.querySelector("main"))
     path,
     saved,
     '<div class="skeleton" role="status">Carregando cursos…</div>',
+    root.dataset.environment,
+    false,
+    undefined,
+    alertsEnabled,
   );
 updateFavoriteCount();
 const main = document.querySelector("main");

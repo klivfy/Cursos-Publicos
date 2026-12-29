@@ -6,6 +6,7 @@ import { cleanQuery, searchWords } from "../public/js/catalog-query.js";
 import { detail, editorial } from "../public/js/pages.js";
 import { privacyNotice } from "../public/js/privacy.js";
 import { shell } from "../public/js/shell.js";
+import { status } from "../public/js/ui.js";
 const data = JSON.parse(
   readFileSync(new URL("../public/cursos.json", import.meta.url)),
 );
@@ -69,4 +70,41 @@ test("ficha sem inscrição aberta leva ao site da instituição", () => {
   const panel = (c) => detail(c, [], []).match(/<aside.*?<\/aside>/s)[0];
   assert.match(panel(course), /href="https:\/\/example\.test\/curso">Conferir no site da instituição/);
   assert.doesNotMatch(panel({ ...course, url: "" }), /<a /);
+});
+test("links de alertas só aparecem com o recurso ligado", () => {
+  assert.doesNotMatch(shell("", [], "", "production"), /href="\/alertas\/"/);
+  assert.match(
+    shell("", [], "", "test", false, true, true),
+    /href="\/alertas\/"/,
+  );
+});
+test("ficha omite relacionados vazios e descreve a falta de escolaridade mínima", () => {
+  const course = { ...data[0], education: "Sem escolaridade mínima" };
+  const page = detail(course, [course], []);
+  assert.doesNotMatch(page, /Cursos relacionados/);
+  assert.match(page, /Não há escolaridade mínima\./);
+  assert.doesNotMatch(page, /mínima: sem/);
+});
+test("filtros do servidor mostram contagem e desativam opção vazia", () => {
+  const server = {
+    total: 0,
+    page: 1,
+    facets: [
+      { key: "mode", value: "On-line", count: 4 },
+      { key: "status", value: "Inscrições abertas", count: 1 },
+      { key: "status", value: "Fluxo contínuo", count: 2 },
+    ],
+  };
+  const html = catalog([], [], "", server);
+  assert.match(html, /value="On-line" >On-line <small>\(4\)/);
+  assert.match(html, /value="Presencial"  disabled>Presencial <small>\(0\)/);
+  assert.match(html, /value="Inscrições abertas" >Inscrições abertas <small>\(3\)/);
+  assert.match(
+    catalog([], [], "?mode=Presencial", server),
+    /value="Presencial" checked>/,
+  );
+});
+test("lista de espera e suspenso não usam a cor de inscrição aberta", () => {
+  assert.match(status({ status: "Lista de espera" }), /status s6/);
+  assert.match(status({ status: "Suspenso" }), /status s7/);
 });

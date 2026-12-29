@@ -125,6 +125,7 @@ export default async function Page({ params, searchParams }: Props) {
               environment,
               channels.supportEnabled,
               accountMailMode() !== null || configuredSupabase() !== null,
+              alertsEnabled,
             ),
           ),
         }}

@@ -73,6 +73,31 @@ export function catalog(
   if (params.get("sort") === "title")
     results.sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
   if (params.get("sort") === "hours") results.sort((a, b) => a.hours - b.hours);
+  const open = ["Inscrições abertas", "Fluxo contínuo", "Últimas 48 horas"];
+  // No servidor a contagem é do catálogo inteiro, não do filtro ativo.
+  const count = (k, v) =>
+    server
+      ? server.facets
+          .filter(
+            (f) =>
+              f.key === k &&
+              (k === "status" && v === open[0] ? open.includes(f.value) : f.value === v),
+          )
+          .reduce((sum, f) => sum + f.count, 0)
+      : data.filter((c) => matches(c, k, v)).length;
+  const option = (k, v) => {
+    const n = count(k, v),
+      checked = params.getAll(k).includes(v);
+    const label =
+      k === "hours"
+        ? "Até 30 horas"
+        : k === "assessment"
+          ? "Avaliação · " + esc(v)
+          : k === "education"
+            ? "Escolaridade · " + esc(v)
+            : esc(v);
+    return `<label class="check"><input type="checkbox" name="${k}" value="${esc(v)}" ${checked ? "checked" : ""}${!n && !checked ? " disabled" : ""}>${label} <small>(${n})</small></label>`;
+  };
   const link = (k, v, remove = false) => {
     const p = new URLSearchParams(params);
     if (k !== "p") p.delete("p");
@@ -94,8 +119,8 @@ export function catalog(
     )
     .join(
       "",
-    )}${sets.map(([label, opts], i) => `<details ${i === 1 || opts.some(([k, v]) => params.getAll(k).includes(v)) ? "open" : ""}><summary>${label}</summary>${opts.map(([k, v]) => `<label class="check"><input type="checkbox" name="${k}" value="${esc(v)}" ${params.getAll(k).includes(v) ? "checked" : ""}>${k === "hours" ? "Até 30 horas" : k === "assessment" ? "Avaliação · " + esc(v) : k === "education" ? "Escolaridade · " + esc(v) : esc(v)} ${server ? "" : "<small>(" + data.filter((c) => matches(c, k, v)).length + ")</small>"}</label>`).join("")}</details>`).join("")}<button class="btn">Ver resultados</button></form>`;
-  return `<div class="wrap page">${crumb("Cursos")}${"<h1>Encontrar cursos</h1>"}<form class="query" action="/cursos/"><label for="query">Buscar no catálogo</label><div class="searchbox">${icon("search")}<input id="query" name="q" value="${esc(q)}" placeholder="Busque por curso, tema ou instituição">${filters.map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("")}<button class="btn">Buscar</button></div></form><div class="catalog"><aside>${filterForm}</aside><div><button class="outline mobilefilters" data-open="drawer"${interactive ? "" : " disabled data-js-only"}>${icon("filter")} Filtros (${filters.length})</button><dialog id="drawer" aria-label="Filtros do catálogo"><button class="close" data-close aria-label="Fechar filtros">${icon("close")}</button>${filterForm}</dialog><div class="activechips">${[...filters, ...(q ? [["q", q]] : [])].map(([k, v]) => `<a class="chip" href="${link(k, v, true)}" aria-label="Remover filtro ${esc(v)}">${esc(k === "hours" ? "Até " + v + " horas" : v)} ×</a>`).join("")}</div><div class="sectionhead results"><h2>${total} ${total === 1 ? "curso" : "cursos"}</h2><label>Ordenar por <select id="sort"><option value="">Relevância</option><option value="title" ${params.get("sort") === "title" ? "selected" : ""}>Título</option><option value="hours" ${params.get("sort") === "hours" ? "selected" : ""}>Menor duração</option></select></label><a href="${link("view", params.get("view") === "lista" ? "cards" : "lista")}">${params.get("view") === "lista" ? "Ver cards" : "Lista compacta"}</a></div>${
+    )}${sets.map(([label, opts], i) => `<details ${i === 1 || opts.some(([k, v]) => params.getAll(k).includes(v)) ? "open" : ""}><summary>${label}</summary>${opts.map(([k, v]) => option(k, v)).join("")}</details>`).join("")}<button class="btn">Ver resultados</button></form>`;
+  return `<div class="wrap page">${crumb("Cursos")}${"<h1>Encontrar cursos</h1>"}<form class="query" action="/cursos/"><label for="query">Buscar no catálogo</label><div class="searchbox">${icon("search")}<input id="query" name="q" value="${esc(q)}" placeholder="Busque por curso, tema ou instituição">${filters.map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("")}<button class="btn">Buscar</button></div></form><div class="catalog"><aside>${filterForm}</aside><div><button class="outline mobilefilters" data-open="drawer"${interactive ? "" : " disabled data-js-only"}>${icon("filter")} Filtros (${filters.length})</button><dialog id="drawer" aria-label="Filtros do catálogo"><button class="close" data-close aria-label="Fechar filtros">${icon("close")}</button>${filterForm}</dialog><div class="activechips">${[...filters, ...(q ? [["q", q]] : [])].map(([k, v]) => `<a class="chip" href="${link(k, v, true)}" aria-label="Remover filtro ${esc(v)}">${esc(k === "hours" ? "Até " + v + " horas" : v)} ×</a>`).join("")}</div><div class="sectionhead results"><h2>${total} ${total === 1 ? "curso" : "cursos"}</h2><label>Ordenar por <select id="sort"><option value="">Inscrições abertas primeiro</option><option value="title" ${params.get("sort") === "title" ? "selected" : ""}>Título</option><option value="hours" ${params.get("sort") === "hours" ? "selected" : ""}>Menor duração</option></select></label><a href="${link("view", params.get("view") === "lista" ? "cards" : "lista")}">${params.get("view") === "lista" ? "Ver cards" : "Lista compacta"}</a></div>${
     results.length
       ? `<div class="cards catcards ${params.get("view") === "lista" ? "compact" : ""}">${results
           .slice(server ? 0 : (page - 1) * 6, server ? 6 : page * 6)
