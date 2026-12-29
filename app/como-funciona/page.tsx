@@ -1,23 +1,16 @@
-import { cookies } from "next/headers";
-import { configuredSupabase } from "../../src/lib/supabase/config";
-import { accountMailMode } from "../../src/modules/public-account/mail";
-import { publicCookie } from "../../src/modules/public-account/service";
-import { demoAlertsAvailable } from "../../src/modules/privacy/config";
+import { pageMetadata } from "../../src/lib/site";
 import { catalogSteps } from "../../public/js/pages";
-import { SiteChrome } from "../public-site/chrome";
+import { PublicChrome } from "../public-site/page-chrome";
 import { SiteIcon } from "../public-site/icons";
 
-export const metadata = { title: "Como funciona | Curso Público" };
+export function generateMetadata() {
+  return pageMetadata("Como funciona | Curso Público", "Da busca à inscrição: critérios, ingresso e verificação dos cursos.", "/como-funciona/");
+}
 export const dynamic = "force-dynamic";
 
 export default async function HowItWorks() {
-  const accountCookie = (await cookies()).has(publicCookie);
   return (
-    <SiteChrome section="como-funciona" environment={process.env.APP_ENV || "development"}
-      supportEnabled={process.env.KLIVFY_SUPPORT_ENABLED === "true"}
-      accountsEnabled={accountMailMode() !== null || configuredSupabase() !== null}
-      alertsEnabled={demoAlertsAvailable()}
-      accountCookie={accountCookie}>
+    <PublicChrome section="como-funciona">
       <div className="wrap page">
         <p className="crumb"><a href="/">Início</a>{"　/　"}Como funciona</p>
         <div className="editorial">
@@ -51,6 +44,6 @@ export default async function HowItWorks() {
           <p>Datas e regras podem mudar. Consulte o portal oficial e use “Reportar informação incorreta” nos detalhes para indicar uma divergência.</p>
         </div>
       </div>
-    </SiteChrome>
+    </PublicChrome>
   );
 }

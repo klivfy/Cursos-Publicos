@@ -165,3 +165,18 @@ Mudanças:
 A frase "Versão preliminar para revisão antes do lançamento." dos Termos de Uso foi mantida, porque retirá-la depende de revisão jurídica.
 
 Validação local em Node 24: lint, tipos, build, 11 testes de dados, 60 de domínio e integração, 41 de navegador, smoke e varredura de segredos passaram.
+
+## 29/12/2026: compartilhamento e entrada
+
+Mudanças:
+
+- Entrar, criar conta, recuperar, redefinir e confirmar passaram a ter o cabeçalho e o rodapé do site, uma coluna de até 400 px e erro destacado.
+- Cada página pública tem título, descrição, endereço canônico e imagem de prévia próprios. A imagem de cada curso é gerada em `/og/<curso>/`.
+- "Apagar todos os favoritos" deixa um aviso com o botão "Desfazer".
+- O site ganhou ícone de aba (`favicon.ico` e `icon.svg`).
+- A ficha ganhou o botão "Compartilhar", que usa o compartilhamento do aparelho ou copia o link.
+- `sitemap.xml` lista as páginas e os cursos publicados, o `robots.txt` de produção aponta para ele e a ficha traz dados estruturados `Course`.
+
+O teste de navegador da conta mudou de propósito: com o cabeçalho, o teclado chega ao formulário pelo atalho "Pular para o conteúdo".
+
+Validação local em Node 24: lint, tipos, build, 12 testes de dados, 61 de domínio e integração, 43 de navegador, smoke e varredura de segredos passaram. A prévia no WhatsApp e o botão de compartilhar em aparelho real não foram testados.

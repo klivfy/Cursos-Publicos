@@ -22,6 +22,8 @@ async function checkPage(page, title) {
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
   ).toBeVisible();
+  // Links e botões trocam de cor em 0,15 s; o contraste vale para a cor final.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
   ).toEqual([]);
@@ -57,8 +59,17 @@ test("conta pública confirma e-mail, sincroniza favoritos, recupera acesso e sa
   try {
     await page.goto("/conta/login/");
     await checkPage(page, "Entrar");
+    await expect(page.locator("header").getByRole("link", { name: "Curso Público" })).toBeVisible();
+    // Um campo embaixo do outro, também no computador.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const top = (label) => page.getByLabel(label, { exact: true }).first().boundingBox();
+    expect((await top("Senha")).y).toBeGreaterThan((await top("E-mail")).y);
+    await page.setViewportSize({ width: 375, height: 812 });
     await page.getByRole("link", { name: "Criar conta" }).click();
     await checkPage(page, "Criar conta");
+    // "Pular para o conteúdo" leva o teclado direto ao formulário.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("E-mail")).toBeFocused();
     await page.keyboard.type(email);

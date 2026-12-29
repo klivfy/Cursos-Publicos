@@ -1,9 +1,11 @@
+import { PublicChrome } from "../../public-site/page-chrome";
 import { AccountForm } from "../form";
 export const dynamic = "force-dynamic";
-export const metadata = { robots: { index: false, follow: false } };
+export const metadata = { title: "Confirmar conta | Curso Público", robots: { index: false, follow: false } };
 export default function Confirmar() {
   return (
-    <main className="wrap page">
+    <PublicChrome section="conta">
+    <div className="wrap page account-entry">
       <h1>Confirmar conta</h1>
       <p>Escolha uma senha com pelo menos 14 caracteres.</p>
       <AccountForm action="/api/conta/confirmar/" fragment>
@@ -25,6 +27,7 @@ export default function Confirmar() {
         <button className="btn">Confirmar conta</button>
       </AccountForm>
       <a href="/conta/login/">Entrar</a>
-    </main>
+    </div>
+    </PublicChrome>
   );
 }

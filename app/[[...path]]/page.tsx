@@ -1,6 +1,8 @@
 import { accountMailMode } from "../../src/modules/public-account/mail";
 import { configuredSupabase } from "../../src/lib/supabase/config";
+import type { Metadata } from "next";
 import Script from "next/script";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { shell } from "../../public/js/shell";
@@ -26,6 +28,8 @@ import {
   publishedDetail,
 } from "../../src/modules/courses/service";
 import { publicCookie } from "../../src/modules/public-account/service";
+import { pageMetadata, siteDescription, siteName, siteUrl } from "../../src/lib/site";
+import { courseMetadata, courseStructuredData } from "../../src/modules/courses/sharing";
 export const dynamic = "force-dynamic";
 const sections = [
   "cursos",
@@ -41,6 +45,34 @@ type Props = {
   params: Promise<{ path?: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+// Título, descrição e se a página deve ficar fora dos buscadores.
+const pages: Record<string, [string, string, boolean?]> = {
+  cursos: ["Encontrar cursos", "Busque cursos gratuitos de instituições públicas por tema, instituição, modalidade e carga horária."],
+  favoritos: ["Favoritos", "Os cursos que você salvou para consultar depois.", true],
+  alertas: ["Alertas", "Acompanhe assuntos de cursos gratuitos."],
+  "para-instituicoes": ["Para instituições", "Como manter claras as informações dos cursos da sua instituição."],
+  privacidade: ["Privacidade", "Como o Curso Público trata dados pessoais e como exercer seus direitos."],
+  acessibilidade: ["Acessibilidade", "Recursos de acessibilidade do Curso Público."],
+  termos: ["Termos de Uso", "Condições de uso do Curso Público."],
+  "design-system": ["Design system", "Componentes visuais do Curso Público.", true],
+};
+const detailFor = cache((slug: string) => publishedDetail(slug));
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const [section, slug] = (await params).path || [];
+  if (section === "cursos" && slug) {
+    const course = await detailFor(slug);
+    return course ? courseMetadata(course) : {};
+  }
+  if (!section)
+    return pageMetadata(`${siteName}: cursos gratuitos de instituições públicas`, siteDescription, "/");
+  const page = pages[section];
+  if (!page) return {};
+  const [title, description, hidden] = page;
+  return {
+    ...pageMetadata(`${title} | ${siteName}`, description, `/${section}/`),
+    ...(hidden && { robots: { index: false, follow: true } }),
+  };
+}
 export default async function Page({ params, searchParams }: Props) {
   const path = (await params).path || [],
     [section, slug] = path;
@@ -65,13 +97,15 @@ export default async function Page({ params, searchParams }: Props) {
     showDemoContact: ["development", "staging", "test"].includes(environment),
   };
   let body: string;
+  let structuredData: string | undefined;
   if (section === "cursos" && slug) {
-    const item = await publishedDetail(slug);
+    const item = await detailFor(slug);
     if (!item) notFound();
     const related = await catalogQuery(
       new URLSearchParams({ area: item.area }),
     );
     body = detail(item, related.items, [], reportsEnabled);
+    structuredData = courseStructuredData(item, siteUrl());
   } else if (section === "favoritos")
     body = emptyPage(
       "Favoritos",
@@ -109,6 +143,13 @@ export default async function Page({ params, searchParams }: Props) {
   const nonce = (await headers()).get("x-nonce") || undefined;
   return (
     <>
+      {structuredData && (
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: structuredData }}
+        />
+      )}
       <div
         id="app"
         className="min-h-screen"
