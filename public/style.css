@@ -833,6 +833,9 @@ summary {
   position: sticky;
   top: 18px;
 }
+.enroll .notice + .btn {
+  margin-top: var(--spacing-3);
+}
 .enroll small {
   display: block;
   margin: var(--spacing-3) 0;

@@ -282,8 +282,7 @@ async function load() {
     envelope = await r.json();
     data = envelope.items;
     const dynamicPage =
-      path === "favoritos" ||
-      (!!location.search && ["cursos", "alertas"].includes(path));
+      path === "favoritos" || (path === "alertas" && !!location.search);
     render(
       dynamicPage ||
         !!main.querySelector("#retry") ||
@@ -307,8 +306,10 @@ if (accountPending) {
     if (event.persisted) location.reload();
   });
 }
+// O catálogo já vem filtrado do servidor. Redesenhar depois apagaria o que a
+// pessoa digitou ou marcou enquanto a página carregava.
 if (
-  ((!path || (path === "cursos" && slug)) && main.querySelector("h1")) ||
+  ((!path || path === "cursos") && main.querySelector("h1")) ||
   path === "privacidade" ||
   (catalogIndependentPages.includes(path) && main.querySelector("h1")) ||
   (path === "alertas" && !alertsEnabled)

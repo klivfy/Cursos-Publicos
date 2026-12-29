@@ -180,8 +180,9 @@ test("segurança, importação e formulários com persistência real", async (t)
       );
     });
     const base = new FixtureConnector(source.key);
+    // Slug fixo: a busca por palavras, mais abaixo, depende de este curso estar publicado.
     const course = await db.course.findFirstOrThrow({
-      where: { sourceId: source.id, free: true, officialUrl: { not: null } },
+      where: { sourceId: source.id, slug: "introducao-a-programacao-com-python" },
     });
     if (course.editorialStatus !== "IN_REVIEW")
       await transition(
@@ -749,10 +750,37 @@ test("segurança, importação e formulários com persistência real", async (t)
             (c) => c.entry === "Sem seleção" && c.mode === "On-line",
           ),
         );
-        await assert.rejects(catalogQuery(new URLSearchParams({ p: "-1" })));
-        await assert.rejects(
-          catalogQuery(new URLSearchParams({ unknown: "x" })),
+        const now = new Date("2026-11-27T12:00Z");
+        const plain = await catalogQuery(new URLSearchParams(), now);
+        assert.ok(plain.total > 0);
+        for (const query of [
+          "utm_source=whatsapp",
+          "fbclid=abc",
+          "p=-1",
+          "p=abc",
+          "sort=foo",
+          "hours=abc",
+          "q=curso",
+        ]) {
+          const tolerant = await catalogQuery(new URLSearchParams(query), now);
+          assert.equal(tolerant.total, plain.total, query);
+          assert.equal(tolerant.page, 1, query);
+        }
+        const beyond = await catalogQuery(new URLSearchParams("p=999"), now);
+        assert.equal(beyond.page, Math.ceil(plain.total / 6));
+        assert.ok(beyond.items.length > 0);
+        for (const q of ["programação python", "curso de PYTHON", "python, programacao"]) {
+          const found = await catalogQuery(new URLSearchParams({ q }), now);
+          assert.ok(
+            found.items.some((c) => c.slug === "introducao-a-programacao-com-python"),
+            q,
+          );
+        }
+        const none = await catalogQuery(
+          new URLSearchParams({ q: "python zzzz" }),
+          now,
         );
+        assert.equal(none.total, 0);
       },
     );
   } finally {

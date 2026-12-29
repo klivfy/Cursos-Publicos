@@ -340,19 +340,30 @@ test("cabeçalho tem uma só ação para o catálogo", async ({ page }) => {
   await expect(link).toHaveAttribute("aria-current", "page");
 });
 test("erro de carregamento e nova tentativa", async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("cp-favoritos", '["introducao-a-programacao-com-python"]'),
+  );
   await page.route("**/api/courses/**", (r) =>
     r.fulfill({ status: 503, body: "Indisponível" }),
   );
-  await page.goto("/cursos/");
+  await page.goto("/favoritos/");
   await expect(page.locator("h1")).toHaveText(
     "Não foi possível carregar os cursos",
   );
   await page.unroute("**/api/courses/**");
   await page.getByRole("button", { name: "Tentar novamente" }).click();
-  const catalog = await (await page.request.get("/api/courses/")).json();
-  await expect(page.locator(".results h2")).toHaveText(
-    `${catalog.total} cursos`,
-  );
+  await expect(page.locator(".course")).toHaveCount(1);
+});
+test("catálogo filtrado não é redesenhado nem depende da API", async ({ page }) => {
+  const requests = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/courses/"))
+      requests.push(request.url());
+  });
+  await visit(page, "/cursos/?mode=On-line&utm_source=whatsapp");
+  await expect(page.locator(".course").first()).toBeVisible();
+  await expect(page.locator(".activechips .chip")).toHaveCount(1);
+  expect(requests).toEqual([]);
 });
 test("curso por sorteio e busca sem resultado", async ({ page }) => {
   await visit(page, "/cursos/fundamentos-da-gestao-publica/");
