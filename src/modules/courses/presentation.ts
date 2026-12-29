@@ -74,6 +74,12 @@ export type PublishedRow = {
   sphere: string;
   source: string;
 };
+// Áreas com ilustração própria, na ordem dos arquivos art/course-N.svg.
+const illustratedAreas = ["Tecnologia", "Comunicação", "Meio ambiente", "Gestão pública", "Dados", "Idiomas"];
+export function courseArt(area: string) {
+  const index = illustratedAreas.indexOf(area);
+  return index < 0 ? illustratedAreas.length : index;
+}
 export function present(row: PublishedRow, now = new Date()) {
   const c = readPublishedSnapshot(row.publishedData);
   if (!c) return null;
@@ -91,14 +97,6 @@ export function present(row: PublishedRow, now = new Date()) {
     new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(
       new Date(value),
     );
-  const areas = [
-    "Tecnologia",
-    "Comunicação",
-    "Meio ambiente",
-    "Gestão pública",
-    "Dados",
-    "Idiomas",
-  ];
   return {
     id: c.id,
     title: c.title,
@@ -111,7 +109,7 @@ export function present(row: PublishedRow, now = new Date()) {
     mode: { ONLINE: "On-line", IN_PERSON: "Presencial", HYBRID: "Híbrido" }[
       c.modality
     ],
-    art: Math.max(0, areas.indexOf(c.knowledgeArea)),
+    art: courseArt(c.knowledgeArea),
     status: registrationStatusLabels[status],
     entry: admissionLabel(c),
     certificate: c.certificate,

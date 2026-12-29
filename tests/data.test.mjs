@@ -6,7 +6,7 @@ import { cleanQuery, searchWords } from "../public/js/catalog-query.js";
 import { detail, editorial } from "../public/js/pages.js";
 import { privacyNotice } from "../public/js/privacy.js";
 import { shell } from "../public/js/shell.js";
-import { gateUntilReady, status } from "../public/js/ui.js";
+import { card, gateUntilReady, status } from "../public/js/ui.js";
 const data = JSON.parse(
   readFileSync(new URL("../public/cursos.json", import.meta.url)),
 );
@@ -115,4 +115,43 @@ test("a ficha oferece compartilhar, desabilitado até o script assumir", () => {
     deadline: "Sem prazo final", url: "https://example.test/", verified: "01/01/2026",
   };
   assert.match(gateUntilReady(detail(course, [], [])), /<button disabled data-js-only class="outline" data-share>/);
+});
+test("paginação mostra anterior, próxima e só as páginas vizinhas", () => {
+  const nav = (page) => catalog(data.slice(0, 12), [], "", { total: 600, page, pageSize: 12, facets: [] })
+    .match(/<nav class="pagination".*?<\/nav>/s)?.[0] ?? "";
+  const numbers = (html) => [...html.matchAll(/aria-label="Página (\d+)"/g)].map((m) => Number(m[1]));
+  assert.deepEqual(numbers(nav(1)), [1, 2, 50]);
+  assert.deepEqual(numbers(nav(5)), [1, 4, 5, 6, 50]);
+  assert.deepEqual(numbers(nav(4)), [1, 2, 3, 4, 5, 50], "lacuna de uma página vira o número");
+  assert.doesNotMatch(nav(1), /Anterior/);
+  assert.match(nav(1), /rel="next" href="\/cursos\/\?p=2">Próxima/);
+  assert.doesNotMatch(nav(50), /Próxima/);
+  assert.equal(catalog(data.slice(0, 12), [], "", { total: 12, page: 1, pageSize: 12, facets: [] }).includes('class="pagination"'), false);
+});
+test("card não repete Gratuito e mostra a data de verificação no rodapé", () => {
+  const html = card(data[0], false);
+  assert.doesNotMatch(html, /Gratuito/);
+  assert.match(html, /<footer><span class="meta">Verificado em /);
+});
+test("ficha reúne os fatos em uma lista e mostra a situação uma vez", () => {
+  const course = { ...data[0], city: "São Paulo", uf: "SP", sigla: "EV.G", area: "Gestão pública" };
+  const page = detail(course, [course], []);
+  assert.equal(page.match(/class="status /g).length, 1);
+  for (const term of ["Escolaridade mínima", "Avaliação durante o curso", "Certificado", "Local"])
+    assert.match(page, new RegExp(`<dt>${term}</dt>`));
+  assert.match(page, /<dt>Local<\/dt><dd>São Paulo, SP<\/dd>/);
+  assert.match(page, /href="\/instituicoes\/ev-g\/"/);
+  assert.match(page, /href="\/areas\/gestao-publica\/"/);
+});
+test("catálogo ordena por prazo e filtra o que encerra em 7 dias", () => {
+  assert.equal(
+    cleanQuery(new URLSearchParams("closing=7&sort=deadline")).toString(),
+    "sort=deadline&closing=7",
+  );
+  assert.equal(cleanQuery(new URLSearchParams("closing=30")).toString(), "");
+  const html = catalog([], [], "?closing=7&sort=deadline", {
+    total: 0, page: 1, pageSize: 12, facets: [{ key: "closing", value: "7", count: 2 }],
+  });
+  assert.match(html, /value="7" checked>Encerra nos próximos 7 dias <small>\(2\)/);
+  assert.match(html, /value="deadline" selected>Prazo mais próximo/);
 });

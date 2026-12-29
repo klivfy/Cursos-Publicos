@@ -8,7 +8,11 @@ import {
   mark,
   demo,
   safeCourse,
+  esc,
+  slugify,
 } from "./ui.js";
+import { pagination } from "./catalog.js";
+import { pageSize } from "./catalog-query.js";
 import { alerts, contact, reportForm } from "./forms.js";
 import { klivfy, institutionalEmailLink, supportLink } from "./klivfy.js";
 
@@ -80,6 +84,9 @@ export function detail(c, data, saved, reportsEnabled = true) {
       "Curso indisponível",
       "A oferta procurada não está no catálogo demonstrativo.",
     );
+  // Os endereços saem do texto original; o restante usa o texto escapado.
+  const institutionPage = `/instituicoes/${slugify(c.sigla)}/`,
+    areaPage = `/areas/${slugify(c.area)}/`;
   c = safeCourse(c);
   const lot = c.entry === "Seleção por sorteio",
     open = [
@@ -100,11 +107,39 @@ export function detail(c, data, saved, reportsEnabled = true) {
       : `<p class="notice">${notice}</p>${c.url ? `${outside("Conferir no site da instituição")}<small>Abre o portal da instituição em outra aba.</small>` : ""}`;
   const education = /^sem escolaridade/i.test(c.education)
     ? "Não há escolaridade mínima."
-    : `Escolaridade mínima: ${c.education.toLowerCase()}. ${c.education === "Não informada" ? "Consulte a fonte antes da inscrição." : ""}`;
+    : c.education === "Não informada"
+      ? "Não informada. Consulte a fonte antes da inscrição."
+      : c.education;
+  const assessment =
+    {
+      Exercícios: "A aprendizagem é acompanhada por exercícios ao longo das unidades.",
+      "Frequência mínima": "A turma exige frequência mínima, conforme os critérios da instituição.",
+      "Prova final": "Há uma prova final após as aulas.",
+      "Não informada": "Os critérios ainda precisam de confirmação.",
+    }[c.assessment] || c.assessment || "Consulte os critérios na fonte oficial.";
+  const certificate = c.certificate
+    ? c.certificateRequirements || "Consulte os critérios de emissão do certificado."
+    : c.certificate === false
+      ? "O curso não prevê certificado."
+      : "Emissão de certificado a confirmar.";
+  const place =
+    c.city && c.city !== "Não informada"
+      ? c.city + (/^[A-Z]{2}$/.test(c.uf) ? `, ${c.uf}` : "")
+      : c.mode === "On-line"
+        ? "On-line"
+        : "Cidade não informada";
   const related = data
     .filter((x) => x.slug !== c.slug && x.area === c.area)
     .slice(0, 3);
-  return `<div class="wrap page">${crumb('<a href="/cursos/">Cursos</a>　/　Detalhes')}<div class="detail"><div><div class="states">${status(c)}</div><h1>${c.title}</h1><p class="lead">${c.institution} · ${c.sigla}</p><p>Curso gratuito na área de ${c.area.toLowerCase()}, ${c.hours == null ? "com duração a confirmar" : "com carga horária de " + c.hours + " horas"} e atividades em formato ${c.mode.toLowerCase()}.</p><div class="facts">${icon("monitor")}${c.mode}　${icon("pin")}${c.city}</div></div><aside class="panel enroll"><h2>Inscrição no curso</h2>${status(c)}<p><strong>${c.deadline}</strong></p><p>${c.mode} · ${c.hours == null ? "duração a confirmar" : c.hours + " horas"}<br>${c.certificate == null ? "Certificado a confirmar" : c.certificate ? "Com certificado" : "Sem certificado"}</p>${enrollment}<button class="outline" data-fav="${c.slug}" aria-pressed="${saved.includes(c.slug)}">${icon("heart")} ${saved.includes(c.slug) ? "Remover dos favoritos" : "Salvar nos favoritos"}</button><button class="outline" data-share>${icon("external", 16)} Compartilhar</button></aside><div class="reading"><section class="tint"><h2>Como é o ingresso?</h2><strong>${icon(lot ? "lot" : "shield")} ${c.entry}</strong><p>${lot ? "Não há prova, mas a vaga depende de sorteio entre as pessoas inscritas." : c.entry === "Ordem de inscrição" ? "As vagas são preenchidas pela ordem de inscrição, até o limite da turma." : c.entry === "Sem seleção" ? "Você não precisa fazer vestibular, prova classificatória, análise curricular ou entrevista." : "A forma de ingresso precisa ser confirmada na fonte oficial."}</p></section><h2>Sobre o curso</h2><p>${c.description || c.summary || "Consulte o programa completo na instituição."}</p><h2>Público e requisitos</h2><p>${education}</p><h2>Avaliação durante o curso</h2><p>${{ Exercícios: "A aprendizagem é acompanhada por exercícios ao longo das unidades.", "Frequência mínima": "A turma exige frequência mínima, conforme os critérios da instituição.", "Prova final": "Há uma prova final após as aulas.", "Não informada": "Os critérios de avaliação ainda precisam de confirmação." }[c.assessment] || c.assessment || "Consulte os critérios na fonte oficial."} ${c.certificate ? c.certificateRequirements || "Consulte os critérios de emissão do certificado." : c.certificate === false ? "O curso não prevê certificado." : "Emissão de certificado a confirmar."}</p><h2>Fonte e verificação</h2><div class="panel"><strong>${c.status === "Informação a confirmar" || !c.url ? "Informação a confirmar" : c.education === "Não informada" ? "Informação parcialmente confirmada · escolaridade pendente" : c.demo ? "Informação confirmada no cenário demonstrativo" : "Informação verificada na fonte"}</strong><blockquote>${c.evidence || "Confira a evidência na fonte oficial."}</blockquote><small>${c.evidenceLocation || c.sigla} · Verificado em ${c.verified}</small><p>${c.url ? `<a href="${c.url}" target="_blank" rel="noopener">Consultar portal da instituição</a>` : "Fonte temporariamente indisponível"}</p>${reportsEnabled ? '<button data-open="report" class="outline">Reportar informação incorreta</button>' : ""}</div><details><summary>Histórico de verificação</summary><p>${c.verified} · ${c.demo ? "Revisão dos campos do exemplo demonstrativo." : "Última verificação publicada."}</p></details></div></div>${related.length ? `<h2>Cursos relacionados</h2><div class="cards">${related.map((x) => card(x, saved.includes(x.slug))).join("")}</div>` : ""}${reportsEnabled ? `<dialog id="report" aria-labelledby="reportTitle"><button class="close" data-close aria-label="Fechar relato">${icon("close")}</button><h2 id="reportTitle">Reportar informação incorreta</h2>${reportForm(c.id)}</dialog>` : ""}</div>`;
+  return `<div class="wrap page">${crumb('<a href="/cursos/">Cursos</a>　/　Detalhes')}<div class="detail"><div><h1>${c.title}</h1><p class="lead"><a href="${institutionPage}">${c.institution}</a> · ${c.sigla}</p><p>Curso gratuito na área de <a href="${areaPage}">${c.area.toLowerCase()}</a>, ${c.hours == null ? "com duração a confirmar" : "com carga horária de " + c.hours + " horas"} e atividades em formato ${c.mode.toLowerCase()}.</p></div><aside class="panel enroll"><h2>Inscrição no curso</h2>${status(c)}<p><strong>${c.deadline}</strong></p><p>${c.mode} · ${c.hours == null ? "duração a confirmar" : c.hours + " horas"}<br>${c.certificate == null ? "Certificado a confirmar" : c.certificate ? "Com certificado" : "Sem certificado"}</p>${enrollment}<button class="outline" data-fav="${c.slug}" aria-pressed="${saved.includes(c.slug)}">${icon("heart")} ${saved.includes(c.slug) ? "Remover dos favoritos" : "Salvar nos favoritos"}</button><button class="outline" data-share>${icon("external", 16)} Compartilhar</button></aside><div class="reading"><section class="tint"><h2>Como é o ingresso?</h2><strong>${icon(lot ? "lot" : "shield")} ${c.entry}</strong><p>${lot ? "Não há prova, mas a vaga depende de sorteio entre as pessoas inscritas." : c.entry === "Ordem de inscrição" ? "As vagas são preenchidas pela ordem de inscrição, até o limite da turma." : c.entry === "Sem seleção" ? "Você não precisa fazer vestibular, prova classificatória, análise curricular ou entrevista." : "A forma de ingresso precisa ser confirmada na fonte oficial."}</p></section><h2>Sobre o curso</h2><p>${c.description || c.summary || "Consulte o programa completo na instituição."}</p><h2>Requisitos e certificado</h2><dl class="table"><div><dt>Escolaridade mínima</dt><dd>${education}</dd></div><div><dt>Avaliação durante o curso</dt><dd>${assessment}</dd></div><div><dt>Certificado</dt><dd>${certificate}</dd></div><div><dt>Local</dt><dd>${place}</dd></div></dl><h2>Fonte e verificação</h2><div class="panel"><strong>${c.status === "Informação a confirmar" || !c.url ? "Informação a confirmar" : c.education === "Não informada" ? "Informação parcialmente confirmada · escolaridade pendente" : c.demo ? "Informação confirmada no cenário demonstrativo" : "Informação verificada na fonte"}</strong><blockquote>${c.evidence || "Confira a evidência na fonte oficial."}</blockquote><small>${c.evidenceLocation || c.sigla} · Verificado em ${c.verified}</small><p>${c.url ? `<a href="${c.url}" target="_blank" rel="noopener">Consultar portal da instituição</a>` : "Fonte temporariamente indisponível"}</p>${reportsEnabled ? '<button data-open="report" class="outline">Reportar informação incorreta</button>' : ""}</div><details><summary>Histórico de verificação</summary><p>${c.verified} · ${c.demo ? "Revisão dos campos do exemplo demonstrativo." : "Última verificação publicada."}</p></details></div></div>${related.length ? `<h2>Cursos relacionados</h2><div class="cards">${related.map((x) => card(x, saved.includes(x.slug))).join("")}</div>` : ""}${reportsEnabled ? `<dialog id="report" aria-labelledby="reportTitle"><button class="close" data-close aria-label="Fechar relato">${icon("close")}</button><h2 id="reportTitle">Reportar informação incorreta</h2>${reportForm(c.id)}</dialog>` : ""}</div>`;
+}
+// Página própria de uma instituição ou área.
+export function groupPage(group, result, saved) {
+  const { title, path, filters } = group,
+    total = result.total,
+    pages = Math.ceil(total / pageSize),
+    query = new URLSearchParams(filters);
+  return `<div class="wrap page">${crumb(`<a href="/cursos/">Cursos</a>　/　${esc(title)}`)}<h1>${esc(title)}</h1><p class="lead">${total === 0 ? "Nenhum curso com inscrição disponível no momento." : `${total} ${total === 1 ? "curso gratuito" : "cursos gratuitos"} no catálogo.`}</p><p><a href="/cursos/${total ? "?" + esc(query) : ""}">${total ? "Filtrar estes cursos no catálogo" : "Ver todos os cursos"}</a></p>${total ? `<h2 class="visually-hidden">Cursos</h2><div class="cards">${result.items.map((c) => card(c, saved.includes(c.slug))).join("")}</div>${pagination(result.page, pages, (n) => (n === 1 ? path : `${path}?p=${n}`))}` : ""}</div>`;
 }
 export function emptyPage(title, body) {
   return `<div class="wrap page empty">${icon("book", 40)}<h1>${title}</h1><p>${body}</p><a class="btn" href="/cursos/">Encontrar cursos</a></div>`;

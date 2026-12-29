@@ -1,3 +1,6 @@
+// Cursos por página no catálogo e nas páginas por instituição e área.
+export const pageSize = 12;
+
 export const filterKeys = [
   "status",
   "entry",
@@ -11,10 +14,12 @@ export const filterKeys = [
   "certificate",
   "assessment",
   "education",
+  "closing",
 ];
 const rules = {
   p: (v) => /^\d{1,6}$/.test(v) && Number(v) >= 1,
-  sort: (v) => v === "title" || v === "hours",
+  sort: (v) => v === "title" || v === "hours" || v === "deadline",
+  closing: (v) => v === "7",
   view: (v) => v === "lista" || v === "cards",
   hours: (v) => /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 10000,
 };
@@ -28,7 +33,7 @@ export function cleanQuery(params) {
   if (q) clean.set("q", q);
   for (const [key, valid] of Object.entries(rules)) {
     const value = params.get(key);
-    if (key !== "hours" && value && valid(value)) clean.set(key, value);
+    if (!filterKeys.includes(key) && value && valid(value)) clean.set(key, value);
   }
   for (const key of filterKeys) {
     const values = params

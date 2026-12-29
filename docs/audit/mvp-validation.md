@@ -195,3 +195,19 @@ Mudanças:
 Três testes de navegador mudaram de propósito: o rótulo do campo de verificação, os seletores das duas tabelas e a abertura do menu a 320 px.
 
 Validação local em Node 24: lint, tipos, build, 12 testes de dados, 62 de domínio e integração, 44 de navegador, smoke e varredura de segredos passaram. Leitores de tela e aparelho real não foram testados.
+
+## 29/12/2026: catálogo maior
+
+Mudanças:
+
+- O catálogo mostra 12 cursos por página, com "Anterior", "Próxima" e as páginas vizinhas. Antes eram 6, com um link para cada página.
+- O card ficou mais baixo, sobretudo no celular (ilustração menor e modalidade, duração e certificado em uma linha). "Gratuito" saiu do rodapé do card, porque todo o catálogo é gratuito, e a data de verificação ocupa o lugar. A 320 px, o card passou de cerca de 480 para 345 px.
+- A ficha reúne escolaridade, avaliação, certificado e local em uma lista, e mostra a situação uma vez só.
+- Áreas sem desenho próprio usam uma ilustração neutra (`art/course-6.svg`), em vez da de Tecnologia.
+- Nova ordenação "Prazo mais próximo" e novo filtro "Encerra nos próximos 7 dias".
+- Cada instituição e cada área têm página própria, em `/instituicoes/<sigla>/` e `/areas/<área>/`, ligadas pela ficha e listadas no `sitemap.xml`.
+- Os botões "Salvar nos favoritos" e "Compartilhar" da ficha deixaram de ficar colados.
+
+Um teste de integração mudou de propósito, porque o tamanho da página passou de 6 para 12. As capturas em `screenshots/mvp/` foram refeitas em um banco novo.
+
+Validação local em Node 24: lint, tipos, build, 16 testes de dados, 63 de domínio e integração, 45 de navegador, smoke e varredura de segredos passaram. Leitores de tela e aparelho real não foram testados.

@@ -1,11 +1,12 @@
 import { card, esc, icon, normalize, crumb } from "./ui.js";
-import { cleanQuery, filterKeys } from "./catalog-query.js";
+import { cleanQuery, filterKeys, pageSize } from "./catalog-query.js";
 export const groups = [
   [
     "Inscrição e ingresso",
     [
       ["status", "Inscrições abertas"],
       ["status", "Fluxo contínuo"],
+      ["closing", "7"],
       ["entry", "Sem seleção"],
       ["entry", "Ordem de inscrição"],
       ["entry", "Seleção por sorteio"],
@@ -27,6 +28,31 @@ export function matches(c, k, v) {
   if (k === "certificate") return c.certificate;
   return String(c[k]) === v;
 }
+// Primeira, última, atual e vizinhas; o resto vira reticências.
+export function pagination(page, pages, href) {
+  if (pages < 2) return "";
+  const shown = [...new Set([1, page - 1, page, page + 1, pages])]
+    .filter((n) => n >= 1 && n <= pages)
+    .sort((a, b) => a - b);
+  const numbers = [];
+  let last = 0;
+  for (const n of shown) {
+    if (n - last === 2) numbers.push(last + 1);
+    else if (n - last > 2) numbers.push(null);
+    numbers.push(n);
+    last = n;
+  }
+  const links = numbers
+    .map((n) =>
+      n === null
+        ? '<span aria-hidden="true">…</span>'
+        : `<a ${n === page ? 'aria-current="page"' : ""} aria-label="Página ${n}" href="${href(n)}">${n}</a>`,
+    )
+    .join("");
+  return `<nav class="pagination" aria-label="Paginação">${page > 1 ? `<a rel="prev" href="${href(page - 1)}">Anterior</a>` : ""}${links}${page < pages ? `<a rel="next" href="${href(page + 1)}">Próxima</a>` : ""}</nav>`;
+}
+const chipLabel = (k, v) =>
+  k === "hours" ? "Até " + v + " horas" : k === "closing" ? "Encerra nos próximos 7 dias" : v;
 /** @param {object | null} server */
 export function catalog(
   data,
@@ -89,8 +115,8 @@ export function catalog(
     const n = count(k, v),
       checked = params.getAll(k).includes(v);
     const label =
-      k === "hours"
-        ? "Até 30 horas"
+      k === "hours" || k === "closing"
+        ? chipLabel(k, v)
         : k === "assessment"
           ? "Avaliação · " + esc(v)
           : k === "education"
@@ -108,7 +134,7 @@ export function catalog(
   const total = server ? server.total : results.length;
   const page = server
     ? server.page
-    : Math.max(1, Math.min(pg, Math.ceil(total / 6)));
+    : Math.max(1, Math.min(pg, Math.ceil(total / pageSize)));
   const filterForm = `<form class="filterform"><div class="sectionhead"><h2>Filtros</h2><a href="/cursos/">Limpar filtros</a></div>${q ? `<input type="hidden" name="q" value="${esc(q)}">` : ""}${[
     "sort",
     "view",
@@ -120,14 +146,14 @@ export function catalog(
     .join(
       "",
     )}${sets.map(([label, opts], i) => `<details ${i === 1 || opts.some(([k, v]) => params.getAll(k).includes(v)) ? "open" : ""}><summary>${label}</summary>${opts.map(([k, v]) => option(k, v)).join("")}</details>`).join("")}<button class="btn">Ver resultados</button></form>`;
-  return `<div class="wrap page">${crumb("Cursos")}${"<h1>Encontrar cursos</h1>"}<form class="query" action="/cursos/"><label for="query">Buscar no catálogo</label><div class="searchbox">${icon("search")}<input id="query" name="q" value="${esc(q)}" placeholder="Busque por curso, tema ou instituição">${filters.map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("")}<button class="btn">Buscar</button></div></form><div class="catalog"><aside>${filterForm}</aside><div><button class="outline mobilefilters" data-open="drawer"${interactive ? "" : " disabled data-js-only"}>${icon("filter")} Filtros (${filters.length})</button><dialog id="drawer" aria-label="Filtros do catálogo"><button class="close" data-close aria-label="Fechar filtros">${icon("close")}</button>${filterForm}</dialog><div class="activechips">${[...filters, ...(q ? [["q", q]] : [])].map(([k, v]) => `<a class="chip" href="${link(k, v, true)}" aria-label="Remover filtro ${esc(v)}">${esc(k === "hours" ? "Até " + v + " horas" : v)} ×</a>`).join("")}</div><div class="sectionhead results"><h2>${total} ${total === 1 ? "curso" : "cursos"}</h2><label>Ordenar por <select id="sort"><option value="">Inscrições abertas primeiro</option><option value="title" ${params.get("sort") === "title" ? "selected" : ""}>Título</option><option value="hours" ${params.get("sort") === "hours" ? "selected" : ""}>Menor duração</option></select></label><a href="${link("view", params.get("view") === "lista" ? "cards" : "lista")}">${params.get("view") === "lista" ? "Ver cards" : "Lista compacta"}</a></div>${
+  return `<div class="wrap page">${crumb("Cursos")}${"<h1>Encontrar cursos</h1>"}<form class="query" action="/cursos/"><label for="query">Buscar no catálogo</label><div class="searchbox">${icon("search")}<input id="query" name="q" value="${esc(q)}" placeholder="Busque por curso, tema ou instituição">${filters.map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join("")}<button class="btn">Buscar</button></div></form><div class="catalog"><aside>${filterForm}</aside><div><button class="outline mobilefilters" data-open="drawer"${interactive ? "" : " disabled data-js-only"}>${icon("filter")} Filtros (${filters.length})</button><dialog id="drawer" aria-label="Filtros do catálogo"><button class="close" data-close aria-label="Fechar filtros">${icon("close")}</button>${filterForm}</dialog><div class="activechips">${[...filters, ...(q ? [["q", q]] : [])].map(([k, v]) => `<a class="chip" href="${link(k, v, true)}" aria-label="Remover filtro ${esc(chipLabel(k, v))}">${esc(chipLabel(k, v))} ×</a>`).join("")}</div><div class="sectionhead results"><h2>${total} ${total === 1 ? "curso" : "cursos"}</h2><label>Ordenar por <select id="sort"><option value="">Inscrições abertas primeiro</option><option value="deadline" ${params.get("sort") === "deadline" ? "selected" : ""}>Prazo mais próximo</option><option value="title" ${params.get("sort") === "title" ? "selected" : ""}>Título</option><option value="hours" ${params.get("sort") === "hours" ? "selected" : ""}>Menor duração</option></select></label><a href="${link("view", params.get("view") === "lista" ? "cards" : "lista")}">${params.get("view") === "lista" ? "Ver cards" : "Lista compacta"}</a></div>${
     results.length
       ? `<div class="cards catcards ${params.get("view") === "lista" ? "compact" : ""}">${results
-          .slice(server ? 0 : (page - 1) * 6, server ? 6 : page * 6)
+          .slice(server ? 0 : (page - 1) * pageSize, server ? pageSize : page * pageSize)
           .map((c) => card(c, saved.includes(c.slug)))
           .join(
             "",
-          )}</div><nav class="pagination" aria-label="Paginação">${Array.from({ length: Math.ceil(total / 6) }, (_, i) => `<a ${page === i + 1 ? 'aria-current="page"' : ""} href="${link("p", i + 1)}">${i + 1}</a>`).join("")}</nav>`
+          )}</div>${pagination(page, Math.ceil(total / pageSize), (n) => link("p", n))}`
       : `<section class="empty">${icon("search", 34)}<h2>Nenhum curso encontrado</h2><p>Tente outro tema ou remova um filtro para ampliar a busca.</p><a class="btn" href="/cursos/">Limpar filtros</a></section>`
   }</div></div></div>`;
 }
