@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { matches } from "../public/js/catalog.js";
-import { editorial } from "../public/js/pages.js";
+import { catalog, matches } from "../public/js/catalog.js";
+import { cleanQuery, searchWords } from "../public/js/catalog-query.js";
+import { detail, editorial } from "../public/js/pages.js";
 import { privacyNotice } from "../public/js/privacy.js";
 import { shell } from "../public/js/shell.js";
 const data = JSON.parse(
@@ -49,4 +50,23 @@ test("canais da Klivfy só aparecem conforme sua ativação", () => {
     }),
     /mailto:|formulário institucional de demonstração/,
   );
+});
+test("consulta ignora parâmetros desconhecidos e valores inválidos", () => {
+  const clean = cleanQuery(
+    new URLSearchParams("utm_source=x&p=0&sort=foo&hours=abc&mode=On-line&q=a%00b"),
+  );
+  assert.equal(clean.toString(), "q=ab&mode=On-line");
+  const page = catalog(data, [], "?utm_source=whatsapp");
+  assert.doesNotMatch(page, /whatsapp/);
+  assert.match(page, /Filtros \(0\)/);
+});
+test("busca separa palavras e ignora as que não restringem", () => {
+  assert.deepEqual(searchWords("Curso de Programação, com Python"), ["programação", "python"]);
+  assert.deepEqual(searchWords("cursos"), []);
+});
+test("ficha sem inscrição aberta leva ao site da instituição", () => {
+  const course = { ...data[0], url: "https://example.test/curso", status: "Informação a confirmar" };
+  const panel = (c) => detail(c, [], []).match(/<aside.*?<\/aside>/s)[0];
+  assert.match(panel(course), /href="https:\/\/example\.test\/curso">Conferir no site da instituição/);
+  assert.doesNotMatch(panel({ ...course, url: "" }), /<a /);
 });

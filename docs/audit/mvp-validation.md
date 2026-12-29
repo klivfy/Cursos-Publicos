@@ -135,3 +135,17 @@ Exceção de procedimento:
 - Execuções e eventos de auditoria carregam `appliedVia: replica-local+sql-mcp`. Os IDs das linhas aplicadas são novos UUIDs; os horários são os da aplicação.
 
 Com autorização expressa do responsável, o único usuário administrativo, `EDITOR` (Curadoria), foi promovido a `ADMIN`, porque a importação exige administrador ativo e não havia nenhum. Há `AuditEvent` `USER_UPDATED` para isso.
+
+## 29/12/2026: busca e acesso ao catálogo
+
+Correções:
+
+- Parâmetros desconhecidos ou inválidos no endereço do catálogo são ignorados. Antes, causavam erro.
+- Uma página além da última mostra a última página.
+- A busca procura cada palavra separadamente, ignora artigos, preposições e "curso" e inclui o resumo.
+- A ficha sem inscrição aberta oferece o botão "Conferir no site da instituição".
+- O catálogo não é mais redesenhado no navegador depois de carregado, o que preserva o texto digitado, os filtros marcados e o foco.
+
+Testes alterados de propósito: a integração exigia erro para parâmetro desconhecido ou página negativa e agora exige que sejam ignorados. O E2E de erro e nova tentativa passou de `/cursos/` para `/favoritos/`, porque o catálogo deixou de depender da API.
+
+Validação local em Node 24: lint, tipos, build, 7 testes de dados, 60 de domínio e integração, 41 de navegador, smoke e varredura de segredos passaram.

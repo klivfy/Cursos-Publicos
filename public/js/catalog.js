@@ -1,4 +1,5 @@
 import { card, esc, icon, normalize, crumb } from "./ui.js";
+import { cleanQuery, filterKeys } from "./catalog-query.js";
 export const groups = [
   [
     "Inscrição e ingresso",
@@ -34,7 +35,7 @@ export function catalog(
   server = null,
   interactive = false,
 ) {
-  const params = new URLSearchParams(query),
+  const params = cleanQuery(new URLSearchParams(query)),
     q = params.get("q") || "",
     pg = Number(params.get("p")) || 1;
   const unique = (field) =>
@@ -57,9 +58,7 @@ export function catalog(
             ]
           : items,
   ]);
-  const filters = [...params].filter(
-    ([k]) => !["q", "p", "sort", "view"].includes(k),
-  );
+  const filters = [...params].filter(([k]) => filterKeys.includes(k));
   const results = server
     ? data
     : data.filter(

@@ -1,43 +1,16 @@
-import { AppError, logEvent } from "../../lib/security";
+import { logEvent } from "../../lib/security";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { cleanQuery, searchWords } from "../../../public/js/catalog-query.js";
 import { database } from "../../lib/database";
 import { present, type PublishedRow } from "./presentation";
-const allowed = new Set([
-  "q",
-  "p",
-  "sort",
-  "view",
-  "status",
-  "entry",
-  "mode",
-  "area",
-  "sigla",
-  "sphere",
-  "uf",
-  "city",
-  "hours",
-  "certificate",
-  "assessment",
-  "education",
-]);
-const values = z.array(z.string().max(150)).max(12);
 export function parseQuery(params: URLSearchParams) {
-  for (const key of params.keys())
-    if (!allowed.has(key)) throw new AppError(400, "Filtro desconhecido");
-  for (const key of allowed) values.parse(params.getAll(key));
+  const clean = cleanQuery(params);
   return {
-    q: z
-      .string()
-      .max(100)
-      .parse(params.get("q") || ""),
-    page: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(1000)
-      .parse(params.get("p") || 1),
-    sort: z.enum(["", "title", "hours"]).parse(params.get("sort") || ""),
+    params: clean,
+    q: clean.get("q") || "",
+    page: Math.min(Number(clean.get("p") || 1), 1000),
+    sort: clean.get("sort") || "",
   };
 }
 const expressions: Record<string, Prisma.Sql> = {
@@ -93,16 +66,19 @@ function presentRows(rows: PublishedRow[], now: Date) {
   return courses;
 }
 export function catalogStatements(
-  params = new URLSearchParams(),
+  input = new URLSearchParams(),
   now = new Date(),
 ) {
-  const query = parseQuery(params),
+  const query = parseQuery(input),
+    { params } = query,
     conditions: Prisma.Sql[] = [
       Prisma.sql`status NOT IN ('Encerrado','Suspenso')`,
     ];
-  if (query.q)
+  const accents = "áàâãäéèêëíìîïóòôõöúùûüç",
+    plain = "aaaaaeeeeiiiiooooouuuuc";
+  for (const word of searchWords(query.q))
     conditions.push(
-      Prisma.sql`strpos(translate(lower(concat(d->>'title',' ',d->>'knowledgeArea',' ',institution,' ',acronym)),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'),translate(lower(${query.q}),'áàâãäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'))>0`,
+      Prisma.sql`strpos(translate(lower(concat(d->>'title',' ',d->>'summary',' ',d->>'knowledgeArea',' ',institution,' ',acronym)),${accents},${plain}),translate(${word},${accents},${plain}))>0`,
     );
   for (const [key, expression] of Object.entries(expressions)) {
     const options = params.getAll(key);
@@ -121,15 +97,10 @@ export function catalogStatements(
   }
   if (params.has("certificate"))
     conditions.push(Prisma.sql`d->>'certificate'='true'`);
-  if (params.has("hours")) {
-    const hours = z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(10000)
-      .parse(params.get("hours"));
-    conditions.push(Prisma.sql`workload_hours<=${hours}`);
-  }
+  if (params.has("hours"))
+    conditions.push(
+      Prisma.sql`workload_hours<=${Number(params.get("hours"))}`,
+    );
   const where = Prisma.join(conditions, " AND "),
     cte = base(now);
   const order =
@@ -156,7 +127,19 @@ export function catalogStatements(
   };
 }
 
-export async function catalogQuery(params = new URLSearchParams(), now = new Date()) {
+export async function catalogQuery(
+  params = new URLSearchParams(),
+  now = new Date(),
+) {
+  const result = await catalogPage(params, now);
+  const last = Math.ceil(result.total / result.pageSize);
+  if (!last || result.page <= last) return result;
+  const lastPage = new URLSearchParams(params);
+  lastPage.set("p", String(last));
+  return catalogPage(lastPage, now);
+}
+
+async function catalogPage(params: URLSearchParams, now: Date) {
   const { page, statements } = catalogStatements(params, now);
   const db = database();
   const [rows, facets, summary] = await db.$transaction([
