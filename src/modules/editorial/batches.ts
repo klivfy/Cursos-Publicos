@@ -43,16 +43,18 @@ const terminal: EditorialBatchStatus[] = ["SUCCEEDED", "PARTIAL", "FAILED", "CAN
 
 export type BatchIssue = { field: string; message: string };
 
-export async function batchEditor(tx: Prisma.TransactionClient, id: string) {
+// Em RepeatableRead não se trava a linha: o login atualiza lastLoginAt e a trava
+// falharia com 40001. Quem decide o lote roda em ReadCommitted e trava.
+export async function batchEditor(tx: Prisma.TransactionClient, id: string, lock = true) {
   const [actor] = await tx.$queryRaw<{ role: "ADMIN" | "EDITOR" }[]>`
     SELECT role FROM "AdministrativeUser"
     WHERE id = ${id} AND active AND role IN ('EDITOR', 'ADMIN')
-    FOR SHARE`;
+    ${lock ? Prisma.sql`FOR SHARE` : Prisma.empty}`;
   return actor;
 }
 
-async function requireBatchEditor(tx: Prisma.TransactionClient, id: string) {
-  const actor = await batchEditor(tx, id);
+async function requireBatchEditor(tx: Prisma.TransactionClient, id: string, lock = true) {
+  const actor = await batchEditor(tx, id, lock);
   if (!actor) throw new AppError(403, "Requer editor ou administrador ativo.");
   return actor;
 }
@@ -111,7 +113,7 @@ export async function listBatchCourses(actorId: string, input: unknown, inputPag
   const page = pageSchema.parse(inputPage);
   const pageSize = 20;
   return database().$transaction(async (tx) => {
-    await requireBatchEditor(tx, actorId);
+    await requireBatchEditor(tx, actorId, false);
     const where = scopedCourses(selection);
     const [total, courses] = await Promise.all([
       tx.course.count({ where }),
@@ -209,7 +211,7 @@ async function reversalItems(tx: Prisma.TransactionClient, actorId: string, role
 export async function previewBatch(actorId: string, input: unknown) {
   const data = previewSchema.parse(input);
   const id = await database().$transaction(async (tx) => {
-    const { role } = await requireBatchEditor(tx, actorId);
+    const { role } = await requireBatchEditor(tx, actorId, false);
     let items: Omit<Prisma.EditorialBatchItemCreateManyInput, "batchId">[];
     if (data.action === "REVERT") {
       items = await reversalItems(tx, actorId, role, data.originalBatchId);
@@ -318,7 +320,7 @@ async function previewComparisons(tx: Prisma.TransactionClient, items: { courseI
 
 async function readBatch(actorId: string, id: string, page: number, pageSize: number, finishedOnly = false) {
   return database().$transaction(async (tx) => {
-    const { role } = await requireBatchEditor(tx, actorId);
+    const { role } = await requireBatchEditor(tx, actorId, false);
     const batch = await tx.editorialBatch.findUnique({ where: { id: identifier.parse(id) } });
     if (!batch) throw new AppError(404, "Lote não encontrado.");
     requireBatchAccess(batch, actorId, role);

@@ -160,6 +160,7 @@ Mudanças:
 - A página não encontrada deixou de falar em protótipo com dados demonstrativos.
 - A página inicial trocou a frase de apresentação, a ficha sem escolaridade mínima diz isso por extenso e a seção de cursos relacionados some quando vazia.
 - "Lista de espera" e "Suspenso" deixaram de usar a cor de inscrição aberta.
+- Relatório, busca e prévia das operações em massa deixaram de falhar quando o mesmo editor faz login ao mesmo tempo. O erro apareceu no CI e tem teste de integração próprio.
 
 A frase "Versão preliminar para revisão antes do lançamento." dos Termos de Uso foi mantida, porque retirá-la depende de revisão jurídica.
 
